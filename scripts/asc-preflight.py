@@ -6,7 +6,7 @@ App Store Connect for the app with the given bundle id, so a wrong key, issuer,
 role or a missing app record fails here with a clear message instead of deep in
 xcodebuild.
 
-usage: asc-preflight.py <key.p8> <key id> <issuer id> <bundle id>
+usage: asc-preflight.py <key.p8> <key id> <issuer id> <bundle id> [team id]
 """
 import base64
 import json
@@ -59,6 +59,7 @@ def get(path: str, jwt: str) -> dict:
 
 def main() -> int:
     key_path, key_id, issuer, bundle_id = sys.argv[1:5]
+    team_id = sys.argv[5] if len(sys.argv) > 5 else None
     try:
         jwt = token(key_path, key_id, issuer)
     except subprocess.CalledProcessError as error:
@@ -80,6 +81,23 @@ def main() -> int:
         return 1
     app = apps["data"][0]["attributes"]
     print(f"App Store Connect key OK; app '{app['name']}' ({app['bundleId']}) found.")
+
+    # The App ID prefix (seedId) of the bundle id is the team it belongs to.
+    # xcodebuild reports "No Account for Team" when DEVELOPMENT_TEAM differs.
+    try:
+        ids = get(f"/v1/bundleIds?filter[identifier]={urllib.parse.quote(bundle_id)}&fields[bundleIds]=identifier,seedId", jwt)
+        exact = [item for item in ids.get("data", []) if item["attributes"]["identifier"] == bundle_id]
+        if not exact:
+            print(f"::error::Bundle id {bundle_id} is not registered under Certificates, Identifiers & Profiles.")
+            return 1
+        seed = exact[0]["attributes"].get("seedId")
+        if team_id and seed and seed != team_id.strip():
+            print(f"::error::APPLE_TEAM_ID does not match this key's team. The bundle id {bundle_id} "
+                  f"belongs to team {seed}; set the APPLE_TEAM_ID secret to {seed}.")
+            return 1
+        print(f"Bundle id registered; team ID matches APPLE_TEAM_ID." if team_id else f"Bundle id registered (team {seed}).")
+    except urllib.error.HTTPError as error:
+        print(f"::warning::Could not read bundle ids ({error.code}).")
 
     # Only Admin keys may read the team's users; cloud signing at export needs
     # an Admin key too ("No Accounts with App Store Connect Access" otherwise).

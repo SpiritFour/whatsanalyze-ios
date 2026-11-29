@@ -74,7 +74,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Check App Store Connect access
-        run: python3 scripts/asc-preflight.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$APP_BUNDLE_ID"
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: python3 scripts/asc-preflight.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$APP_BUNDLE_ID" "$TEAM_ID"
 
       # Archived unsigned: the export below signs for distribution in the cloud
       # with the API key. Signing here would need a development profile, which
