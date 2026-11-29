@@ -64,6 +64,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        # Keeps the per-chat PDF unlocks (consumables) in Transaction.all, so
+        # Store restores them after a reinstall or on another device.
+        SKIncludeConsumableInAppPurchaseHistory: true
         AppGroupIdentifier: group.$(APP_BUNDLE_ID)
         UILaunchScreen: {}
         UIApplicationSceneManifest:

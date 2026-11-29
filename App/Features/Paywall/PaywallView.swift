@@ -25,7 +25,7 @@ struct PaywallView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Full chat PDFs, every design", systemImage: "doc.richtext")
                     Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
-                    Label("Analytics pages in your PDF", systemImage: "chart.bar.xaxis")
+                    Label("Pro looks, fonts, covers and book layout", systemImage: "paintpalette")
                 }
                 .font(.callout)
             }
@@ -43,6 +43,10 @@ struct PaywallView: View {
                 .padding()
                 .background(.bar)
             }
+        }
+        // A chat unlock carries its chat, so it is restored with the purchase.
+        .inAppPurchaseOptions { product in
+            Store.purchaseOptions(for: product, chatFingerprint: chatFingerprint)
         }
         .onInAppPurchaseStart { product in
             if product.id == ProductID.chatPDF {

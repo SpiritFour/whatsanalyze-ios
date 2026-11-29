@@ -25,3 +25,7 @@ WebEmbed/node_modules/
 WebEmbed/web/static/twemoji-sprite.json
 App/Resources/WebEmbed/
 WebEmbed/smoke-*.pdf
+
+# Python bytecode
+__pycache__/
+*.pyc

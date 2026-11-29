@@ -57,9 +57,14 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
 
   const chat = new Chat(await parseChatText(request.text));
   const participants = Object.keys(chat.personColorMap || {});
+  // As ChatPdfTool.vue: the most active person on the right, unless chosen.
+  const me =
+    request.options?.me && participants.includes(request.options.me)
+      ? request.options.me
+      : chat.messagesPerPerson?.[0]?.name || participants[0] || "";
   const requested = normalizeChatViewOptions(
-    { ...DEFAULT_CHAT_VIEW_OPTIONS, ...(request.options ?? {}) },
-    request.options?.me ?? participants[1] ?? participants[0] ?? "",
+    { ...DEFAULT_CHAT_VIEW_OPTIONS, ...(request.options ?? {}), me },
+    me,
   );
   // As ChatPdfTool.vue: Pro parts only with full access.
   const options = designForAccess(requested, request.fullAccess);

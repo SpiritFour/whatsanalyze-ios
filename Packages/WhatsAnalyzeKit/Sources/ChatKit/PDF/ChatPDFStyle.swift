@@ -78,11 +78,16 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
     public enum Font: String, Sendable, CaseIterable, Codable { case `default`, serif, rounded, typewriter }
     public enum Paper: String, Sendable, CaseIterable, Codable { case a4, letter, a5 }
 
+    /// Set it with `choose(_:)`, which also keeps `baseStyle`.
     public var style: ChatPDFStyle.ID = .iphoneLight
+    /// The free look a Pro look falls back to without full access: the last
+    /// free one chosen, as on the web.
+    public var baseStyle: ChatPDFStyle.ID = .iphoneLight
     public var textSize: TextSize = .m
     public var showTimes = true
     public var showNames = false
-    /// Whose messages sit on the right; nil lets the web pick.
+    /// Whose messages sit on the right; nil lets the web pick the most active
+    /// person, as `ChatPdfTool.vue` does.
     public var me: String?
     public var font: Font = .default
     public var paper: Paper = .a4
@@ -95,6 +100,27 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
     public var dedication = ""
 
     public init() {}
+
+    /// The web's starting options for a chat (`startingOptions` in
+    /// `ChatPdfTool.vue`): names on in groups, the region's usual paper.
+    public init(participantCount: Int, regionCode: String?) {
+        showNames = participantCount > 2
+        paper = Self.defaultPaper(regionCode: regionCode)
+    }
+
+    /// US Letter where it is the usual paper, A4 everywhere else
+    /// (`utils/pdf/paperDefault.ts`).
+    public static func defaultPaper(regionCode: String?) -> Paper {
+        guard let regionCode else { return .a4 }
+        return letterRegions.contains(regionCode.uppercased()) ? .letter : .a4
+    }
+
+    static let letterRegions: Set<String> = ["US", "CA", "MX", "PH", "CL", "CO", "VE"]
+
+    public mutating func choose(_ id: ChatPDFStyle.ID) {
+        style = id
+        if !ChatPDFStyle.style(id).isPro { baseStyle = id }
+    }
 
     /// Anything only Pro or a purchase prints (`isPremiumDesign`).
     public var isPremiumDesign: Bool {
@@ -109,6 +135,7 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
     public var webOptions: [String: Any] {
         var options: [String: Any] = [
             "style": style.rawValue,
+            "baseStyle": baseStyle.rawValue,
             "textSize": textSize.rawValue,
             "showTimes": showTimes,
             "showNames": showNames,

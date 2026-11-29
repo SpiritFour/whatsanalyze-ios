@@ -19,6 +19,12 @@ enum ProductID {
 
 /// StoreKit 2: what is for sale and what the user owns, turned into the
 /// `AccessState` the rest of the app asks.
+///
+/// A chat unlock carries its chat in the transaction (`ChatUnlockToken` as
+/// the `appAccountToken`). Consumables stay in the purchase history
+/// (`SKIncludeConsumableInAppPurchaseHistory` in Info.plist), so unlocks are
+/// read back from it after a reinstall or on another device; UserDefaults only
+/// keeps them at hand.
 @MainActor
 @Observable
 final class Store {
@@ -71,10 +77,33 @@ final class Store {
             }
         }
         access.isPro = isPro
+
+        // Chat unlocks from the purchase history. A chat whose only purchases
+        // were refunded is locked again.
+        var granted: Set<String> = []
+        var refunded: Set<String> = []
+        for await result in Transaction.all {
+            guard case .verified(let transaction) = result, transaction.productID == ProductID.chatPDF,
+                  let fingerprint = transaction.appAccountToken.flatMap(ChatUnlockToken.fingerprint(from:)) else { continue }
+            if transaction.revocationDate == nil {
+                granted.insert(fingerprint)
+            } else {
+                refunded.insert(fingerprint)
+            }
+        }
+        saveUnlocked(access.unlockedChats.union(granted).subtracting(refunded.subtracting(granted)))
     }
 
-    /// Note which chat is being paid for before StoreKit takes over; an
-    /// interrupted purchase can come back later through `Transaction.updates`.
+    /// The purchase options for a product bought from a chat: a chat unlock
+    /// names its chat.
+    nonisolated static func purchaseOptions(for product: Product, chatFingerprint: String?) -> Set<Product.PurchaseOption> {
+        guard product.id == ProductID.chatPDF, let chatFingerprint,
+              let token = ChatUnlockToken.token(for: chatFingerprint) else { return [] }
+        return [.appAccountToken(token)]
+    }
+
+    /// Notes which chat is being paid for before StoreKit takes over: the
+    /// fallback for a transaction that comes back without its token.
     func willPurchaseChat(fingerprint: String?) {
         defaults.set(fingerprint, forKey: Key.pendingChat)
     }
@@ -82,14 +111,29 @@ final class Store {
     /// Called by `.onInAppPurchaseCompletion` and by the updates listener.
     func handle(_ result: VerificationResult<Transaction>) async {
         guard case .verified(let transaction) = result else { return }
-        if transaction.productID == ProductID.chatPDF, transaction.revocationDate == nil,
-           let fingerprint = defaults.string(forKey: Key.pendingChat) {
-            access.unlockedChats.insert(fingerprint)
-            defaults.set(Array(access.unlockedChats), forKey: Key.unlockedChats)
-            defaults.removeObject(forKey: Key.pendingChat)
+        if transaction.productID == ProductID.chatPDF {
+            let pending = defaults.string(forKey: Key.pendingChat)
+            let fromToken = transaction.appAccountToken.flatMap(ChatUnlockToken.fingerprint(from:))
+            // Which chat this pays for is unknown: leave it unfinished, so
+            // StoreKit hands it over again instead of it being lost.
+            guard let fingerprint = fromToken ?? pending else { return }
+            if transaction.revocationDate == nil {
+                var unlocked = access.unlockedChats
+                unlocked.insert(fingerprint)
+                saveUnlocked(unlocked)
+            }
+            if fromToken == nil || fromToken == pending {
+                defaults.removeObject(forKey: Key.pendingChat)
+            }
         }
         await transaction.finish()
         await refreshEntitlements()
+    }
+
+    private func saveUnlocked(_ unlocked: Set<String>) {
+        guard unlocked != access.unlockedChats else { return }
+        access.unlockedChats = unlocked
+        defaults.set(Array(unlocked), forKey: Key.unlockedChats)
     }
 
     // MARK: Free allowances

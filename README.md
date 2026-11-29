@@ -13,21 +13,26 @@ project.yml                      XcodeGen spec (the .xcodeproj is generated, not
 Config/App.xcconfig              bundle id / team defaults; CI adds Config/Signing.xcconfig
 App/                             SwiftUI app
   App/                           entry point, root navigation
-  Core/                          AppModel (import + analysis), StoreKit store
+  Core/                          ChatLibrary, StoreKit store, WebEmbed (web views)
   Features/Library|Chat|Analytics|PDF|Wrapped|Paywall
 ShareExtension/                  "WhatsAnalyze" in WhatsApp's Export Chat share sheet
 Shared/                          code in both the app and the extension (App Group paths)
-  Resources/                     assets, string catalog, StoreKit test config, sample chat
+WebEmbed/                        the web app's own analysis, Wrapped and PDF code,
+                                 bundled for the app's web views (see its README)
 Packages/WhatsAnalyzeKit/        Foundation-only Swift package, runs on Linux too
-  Sources/ChatKit/Parsing        WhatsApp parser (port of whatsapp-chat-parser), zip reading
-  Sources/ChatKit/Analytics      analyzer numbers (port of transformChatData.js)
-  Sources/ChatKit/Wrapped        Wrapped highlights (port of highlights.js)
-  Sources/ChatKit/PDF            PDF styles and options (port of chatStyles.ts)
-  Sources/ChatKit/Access         paywall rules
+  Sources/ChatKit/Parsing        WhatsApp parser (port of whatsapp-chat-parser), zip reading,
+                                 chat fingerprint
+  Sources/ChatKit/PDF            the PDF tool's options and looks (from chatStyles.ts)
+  Sources/ChatKit/Access         paywall rules, chat-unlock purchase token
   Sources/ChatKit/Library        saved chats and the share-extension inbox
-.github/workflows/ci.yml         package tests on Linux + simulator build
+.github/workflows/ci.yml         package tests on Linux, web embed smoke test, simulator build
 .github/workflows/testflight.yml archive with Xcode 27, upload to TestFlight
 ```
+
+The analysis, the Wrapped story and the chat PDF are the web app's own code
+(`WebEmbed/`), so they look and count exactly as on whatsanalyze.com. The
+native side is the library, the share extension, the PDF options and the
+paywall.
 
 ## Develop
 

@@ -7,18 +7,25 @@ import WebKit
 /// exactly whatsanalyze.com's. Everything stays on the device: pages come
 /// from the app bundle through a private URL scheme, and the network is never
 /// used.
+///
+/// The hidden page is made on first use and kept. When it fails — it never
+/// says it is ready, its process is ended by the system (memory, a very large
+/// chat), or a render throws — it is thrown away and the next PDF starts on a
+/// fresh page, so one failure never breaks every later PDF.
 @MainActor
-final class WebEmbed: NSObject, WKScriptMessageHandler {
+final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let shared = WebEmbed()
     static let scheme = "wa-embed"
 
     enum Failure: LocalizedError {
         case missingBundle
+        case notReady
         case badResult
 
         var errorDescription: String? {
             switch self {
             case .missingBundle: String(localized: "The PDF engine is missing from this build.")
+            case .notReady: String(localized: "The PDF engine didn't start. Please try again.")
             case .badResult: String(localized: "The PDF could not be created.")
             }
         }
@@ -29,10 +36,20 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
 
     private var webView: WKWebView?
     private var isReady = false
-    private var waitingForReady: [CheckedContinuation<Void, Never>] = []
+    private var waitingForReady: [CheckedContinuation<Bool, Never>] = []
+    private var readyTimeout: Task<Void, Never>?
 
-    private static var root: URL? {
+    /// The web code's language: the app's, when the site has it (else English).
+    static var locale: String {
+        Locale.current.language.languageCode?.identifier ?? "en"
+    }
+
+    static var bundleRoot: URL? {
         Bundle.main.url(forResource: "WebEmbed", withExtension: nil)
+    }
+
+    static func url(_ page: String) -> URL {
+        URL(string: "\(scheme)://app/\(page)")!
     }
 
     // MARK: PDF
@@ -43,15 +60,21 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
         let request: [String: Any] = [
             "text": text,
             "title": title,
-            "locale": Locale.current.language.languageCode?.identifier ?? "en",
+            "locale": Self.locale,
             "options": options,
             "fullAccess": fullAccess,
         ]
-        let result = try await webView.callAsyncJavaScript(
-            "return await window.WhatsAnalyzePDF.render(request)",
-            arguments: ["request": request],
-            contentWorld: .page
-        )
+        let result: Any?
+        do {
+            result = try await webView.callAsyncJavaScript(
+                "return await window.WhatsAnalyzePDF.render(request)",
+                arguments: ["request": request],
+                contentWorld: .page
+            )
+        } catch {
+            if self.webView === webView { tearDown() }
+            throw error
+        }
         guard let base64 = result as? String, let data = Data(base64Encoded: base64) else { throw Failure.badResult }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent(Self.fileName(for: title))
@@ -65,26 +88,84 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
         return cleaned.isEmpty ? "WhatsApp Chat" : "WhatsApp Chat - \(cleaned)"
     }
 
-    // MARK: Web view
+    // MARK: Hidden page
 
     private func page(_ name: String) async throws -> WKWebView {
-        guard let root = Self.root else { throw Failure.missingBundle }
+        guard let root = Self.bundleRoot else { throw Failure.missingBundle }
         if let webView, isReady { return webView }
         if webView == nil {
             let configuration = Self.configuration(root: root, handler: self, messages: ["ready", "progress"])
             let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 1200), configuration: configuration)
+            webView.navigationDelegate = self
             // In a window, but out of sight: a web view outside any window
             // can be suspended by the system while it works.
             webView.isUserInteractionEnabled = false
             webView.alpha = 0.01
             webView.frame.origin = CGPoint(x: -10_000, y: 0)
             Self.keyWindow?.addSubview(webView)
-            webView.load(URLRequest(url: URL(string: "\(Self.scheme)://app/\(name)")!))
+            webView.load(URLRequest(url: Self.url(name)))
             self.webView = webView
+            readyTimeout = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(30))
+                guard !Task.isCancelled else { return }
+                self?.failWaiting()
+            }
         }
-        await withCheckedContinuation { waitingForReady.append($0) }
-        return webView!
+        let ready = await withCheckedContinuation { waitingForReady.append($0) }
+        guard ready, let webView else { throw Failure.notReady }
+        return webView
     }
+
+    /// Lets everyone waiting for the page go with an error, and drops it.
+    private func failWaiting() {
+        let waiting = waitingForReady
+        waitingForReady.removeAll()
+        tearDown()
+        waiting.forEach { $0.resume(returning: false) }
+    }
+
+    private func tearDown() {
+        readyTimeout?.cancel()
+        readyTimeout = nil
+        webView?.configuration.userContentController.removeAllScriptMessageHandlers()
+        webView?.navigationDelegate = nil
+        webView?.removeFromSuperview()
+        webView = nil
+        isReady = false
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        switch message.name {
+        case "ready":
+            isReady = true
+            readyTimeout?.cancel()
+            readyTimeout = nil
+            let waiting = waitingForReady
+            waitingForReady.removeAll()
+            waiting.forEach { $0.resume(returning: true) }
+        case "progress":
+            if let percent = message.body as? Int { onProgress?(percent) }
+        default:
+            break
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === self.webView else { return }
+        failWaiting()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+        guard webView === self.webView else { return }
+        failWaiting()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        guard webView === self.webView else { return }
+        failWaiting()
+    }
+
+    // MARK: Shared setup
 
     /// A web view setup that serves the bundled pages and nothing else.
     static func configuration(root: URL, handler: WKScriptMessageHandler, messages: [String]) -> WKWebViewConfiguration {
@@ -99,26 +180,11 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
         return configuration
     }
 
-    static var bundleRoot: URL? { root }
-
     private static var keyWindow: UIWindow? {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
             .first { $0.isKeyWindow }
-    }
-
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        switch message.name {
-        case "ready":
-            isReady = true
-            waitingForReady.forEach { $0.resume() }
-            waitingForReady.removeAll()
-        case "progress":
-            if let percent = message.body as? Int { onProgress?(percent) }
-        default:
-            break
-        }
     }
 }
 

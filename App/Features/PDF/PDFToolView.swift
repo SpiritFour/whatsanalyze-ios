@@ -10,13 +10,23 @@ struct PDFToolView: View {
     let loaded: ChatLibrary.LoadedChat
 
     @Environment(Store.self) private var store
-    @State private var options = ChatPDFOptions()
+    /// The web's starting options for this chat: names on in groups, the
+    /// region's usual paper.
+    @State private var options: ChatPDFOptions
     @State private var pdfURL: URL?
     @State private var progress: Int?
     @State private var showingPaywall = false
     @State private var errorMessage: String?
 
-    private var fingerprint: String? { loaded.chat.fingerprint }
+    init(loaded: ChatLibrary.LoadedChat) {
+        self.loaded = loaded
+        _options = State(initialValue: ChatPDFOptions(
+            participantCount: loaded.saved.participants.count,
+            regionCode: Locale.current.region?.identifier
+        ))
+    }
+
+    private var fingerprint: String? { loaded.saved.fingerprint }
     private var fullAccess: Bool { store.access.allows(.fullPDF(chatFingerprint: fingerprint)) }
     private var proLocked: Bool { options.isPremiumDesign && !fullAccess }
 
@@ -27,7 +37,7 @@ struct PDFToolView: View {
                     HStack(spacing: 12) {
                         ForEach(ChatPDFStyle.all) { style in
                             StyleSwatch(style: style, selected: options.style == style.id)
-                                .onTapGesture { options.style = style.id }
+                                .onTapGesture { options.choose(style.id) }
                         }
                     }
                     .padding(.vertical, 4)
@@ -68,7 +78,7 @@ struct PDFToolView: View {
             Section("Content") {
                 Picker("My messages (right side)", selection: $options.me) {
                     Text("Automatic").tag(String?.none)
-                    ForEach(loaded.chat.participants, id: \.self) { name in
+                    ForEach(loaded.saved.participants, id: \.self) { name in
                         Text(name).tag(String?.some(name))
                     }
                 }
@@ -98,7 +108,7 @@ struct PDFToolView: View {
                     Button("Unlock the whole chat", systemImage: "lock.open") { showingPaywall = true }
                 }
             } footer: {
-                Text("\(loaded.analysis.totalMessages) messages. The PDF is made on this iPhone; the chat never leaves it.")
+                Text("\(loaded.saved.messageCount) messages. The PDF is made on this iPhone; the chat never leaves it.")
             }
         }
         .navigationTitle("Chat to PDF")
@@ -125,9 +135,11 @@ struct PDFToolView: View {
         }
         WebEmbed.shared.onProgress = { progress = $0 }
         do {
+            // The chat's own name: a cover title is a Pro choice, carried in
+            // the options, which the web code drops without full access.
             pdfURL = try await WebEmbed.shared.renderPDF(
                 text: loaded.text,
-                title: options.coverTitle.isEmpty ? loaded.saved.title : options.coverTitle,
+                title: loaded.saved.title,
                 options: options.webOptions,
                 fullAccess: fullAccess
             )

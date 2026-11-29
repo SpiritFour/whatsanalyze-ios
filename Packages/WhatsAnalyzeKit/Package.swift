@@ -1,9 +1,10 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-/// Everything that turns an export into numbers, with no UI and no Apple-only
-/// frameworks: it builds and tests on Linux too, so the port of the web app's
-/// logic can be checked against the web app's fixtures without a Mac.
+/// Reading exports, the saved-chat library and the paywall rules, with no UI and no Apple-only
+/// frameworks: it builds and tests on Linux too, so the parser can be checked
+/// against the web app's fixtures without a Mac. The analysis, Wrapped and PDF
+/// themselves run as the web app's own code in the app's web views.
 let package = Package(
     name: "WhatsAnalyzeKit",
     defaultLocalization: "en",
@@ -17,8 +18,7 @@ let package = Package(
     targets: [
         .target(
             name: "ChatKit",
-            dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")],
-            resources: [.process("Resources")]
+            dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]
         ),
         .testTarget(
             name: "ChatKitTests",

@@ -7,14 +7,12 @@ import Observation
 @MainActor
 @Observable
 final class ChatLibrary {
-    /// A chat opened from the library, with everything computed from it.
+    /// A chat opened from the library: its entry and the export's text, which
+    /// the web code (analysis, Wrapped, PDF) parses itself.
     struct LoadedChat: Sendable {
         let saved: SavedChat
-        /// The export as WhatsApp wrote it, for the web code (PDF).
+        /// The export as WhatsApp wrote it.
         let text: String
-        let chat: Chat
-        let analysis: ChatAnalysis
-        let highlights: Highlights?
     }
 
     private(set) var chats: [SavedChat] = []
@@ -25,7 +23,9 @@ final class ChatLibrary {
 
     private let store = AppGroup.library
     private let inbox = AppGroup.inbox
-    private var loaded: [UUID: LoadedChat] = [:]
+    /// The chat open last, so going back and forth doesn't read it again.
+    /// Only one: a long export's text can be tens of megabytes.
+    private var lastLoaded: LoadedChat?
 
     init() {
         chats = store.list()
@@ -79,7 +79,7 @@ final class ChatLibrary {
 
     func delete(_ id: UUID) {
         try? store.delete(id)
-        loaded[id] = nil
+        if lastLoaded?.saved.id == id { lastLoaded = nil }
         path.removeAll { $0 == id }
         refresh()
     }
@@ -88,7 +88,6 @@ final class ChatLibrary {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         try? store.rename(id, to: trimmed)
-        loaded[id] = nil
         refresh()
     }
 
@@ -98,18 +97,17 @@ final class ChatLibrary {
         path = [id]
     }
 
-    /// Parses and analyses a saved chat off the main actor; kept in memory
-    /// while the app runs.
+    /// Reads a saved chat's text off the main actor.
     func load(_ id: UUID) async throws -> LoadedChat {
-        if let cached = loaded[id] { return cached }
         guard let saved = chat(id: id) else { throw ChatArchive.Failure.unreadableText }
+        // A renamed chat is a different entry, so it is read afresh.
+        if let lastLoaded, lastLoaded.saved == saved { return lastLoaded }
         let store = store
-        let result = try await Task.detached(priority: .userInitiated) {
-            let text = try store.text(saved)
-            let chat = Chat.parse(text, title: saved.title)
-            return LoadedChat(saved: saved, text: text, chat: chat, analysis: ChatAnalysis(chat: chat), highlights: Highlights.compute(chat: chat))
+        let text = try await Task.detached(priority: .userInitiated) {
+            try store.text(saved)
         }.value
-        loaded[id] = result
+        let result = LoadedChat(saved: saved, text: text)
+        lastLoaded = result
         return result
     }
 

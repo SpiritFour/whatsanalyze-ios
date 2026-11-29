@@ -58,37 +58,6 @@ private func components(_ date: Date) -> DateComponents {
         #expect(chat.participantMessages.allSatisfy { $0.author != Chat.systemAuthor })
         #expect(chat.fingerprint != nil)
     }
-
-    @Test func wordNormalisation() {
-        #expect(Words.normalize("Nice!") == "nice")
-        #expect(Words.normalize("❤️") == "❤️")
-        #expect(Words.normalize("<Medien") == "<medien")
-        #expect(Words.isNoise("the"))
-        #expect(Words.isNoise("https://example.com"))
-        #expect(!Words.isNoise("paragliding"))
-    }
-}
-
-@Suite struct AnalysisTests {
-    @Test func analysisOfExample() throws {
-        let chat = Chat.parse(try fixture("chat_example"), title: "Example")
-        let analysis = ChatAnalysis(chat: chat)
-        #expect(analysis.totalMessages == chat.participantMessages.count)
-        #expect(analysis.people.map(\.messageCount).reduce(0, +) == analysis.totalMessages)
-        #expect(analysis.people.allSatisfy { $0.hourly.reduce(0, +) == $0.messageCount })
-        #expect(!analysis.topWords.isEmpty)
-    }
-
-    @Test func highlightsOfGroup() throws {
-        let chat = Chat.parse(try fixture("wrapped_group_ios"), title: "Group")
-        let highlights = try #require(Highlights.compute(chat: chat, year: 2026))
-        #expect(highlights.year == 2026)
-        #expect(highlights.totals.messages == highlights.people.map(\.messages).reduce(0, +) || highlights.peopleCount > 8)
-        #expect(highlights.hours.reduce(0, +) == highlights.totals.messages)
-        #expect(highlights.streak.days >= 1)
-        let data = try JSONEncoder().encode(highlights)
-        #expect(try JSONDecoder().decode(Highlights.self, from: data) == highlights)
-    }
 }
 
 @Suite struct AccessTests {
@@ -110,7 +79,7 @@ private func components(_ date: Date) -> DateComponents {
         #expect(access.allows(.fullPDF(chatFingerprint: "abc")))
         #expect(!access.allows(.fullPDF(chatFingerprint: "other")))
         #expect(!access.allows(.fullPDF(chatFingerprint: nil)))
-        #expect(AccessState(isPro: true).allows(.groupComparison))
+        #expect(AccessState(isPro: true).allows(.fullPDF(chatFingerprint: nil)))
     }
 
     @Test func premiumDesign() {
@@ -122,5 +91,39 @@ private func components(_ date: Date) -> DateComponents {
         options.dedication = "For our 5th anniversary"
         #expect(options.isPremiumDesign)
         #expect((options.webOptions["cover"] as? [String: Any])?["dedication"] as? String == "For our 5th anniversary")
+    }
+
+    @Test func baseStyleFollowsTheLastFreeLook() {
+        var options = ChatPDFOptions()
+        options.choose(.androidDark)
+        options.choose(.romance)
+        #expect(options.style == .romance)
+        #expect(options.baseStyle == .androidDark)
+        #expect(options.webOptions["baseStyle"] as? String == "android-dark")
+    }
+
+    @Test func startingOptionsAsOnTheWeb() {
+        let group = ChatPDFOptions(participantCount: 5, regionCode: "US")
+        #expect(group.showNames)
+        #expect(group.paper == .letter)
+        let couple = ChatPDFOptions(participantCount: 2, regionCode: "DE")
+        #expect(!couple.showNames)
+        #expect(couple.paper == .a4)
+        #expect(ChatPDFOptions.defaultPaper(regionCode: nil) == .a4)
+        #expect(ChatPDFOptions.defaultPaper(regionCode: "ca") == .letter)
+    }
+
+    @Test func unlockTokenRoundTrip() throws {
+        for fingerprint in ["0", "abc", "1z141z3", String(UInt32.max, radix: 36)] {
+            let token = try #require(ChatUnlockToken.token(for: fingerprint))
+            #expect(ChatUnlockToken.fingerprint(from: token) == fingerprint)
+            // Version 8, RFC variant.
+            #expect(token.uuidString.dropFirst(14).first == "8")
+        }
+        #expect(ChatUnlockToken.token(for: "not a fingerprint!") == nil)
+        #expect(ChatUnlockToken.fingerprint(from: UUID()) == nil)
+        let chat = Chat.parse(try fixture("chat_example"), title: "Example")
+        let fingerprint = try #require(chat.fingerprint)
+        #expect(ChatUnlockToken.fingerprint(from: try #require(ChatUnlockToken.token(for: fingerprint))) == fingerprint)
     }
 }

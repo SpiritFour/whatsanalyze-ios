@@ -58,6 +58,21 @@ import Testing
         #expect(store.list().count == 1)
     }
 
+    @Test func concurrentAddsKeepEveryChat() async throws {
+        let store = ChatLibraryStore(directory: try tempDirectory())
+        let ids = try await withThrowingTaskGroup(of: UUID.self) { group in
+            for index in 0..<20 {
+                group.addTask {
+                    let text = "[03/01/2026, 14:00:00] Mia: hi \(index)\n[03/01/2026, 14:01:00] Jonas: hey"
+                    return try store.add(text: text, title: "Chat \(index)").id
+                }
+            }
+            return try await group.reduce(into: Set<UUID>()) { $0.insert($1) }
+        }
+        #expect(ids.count == 20)
+        #expect(Set(store.list().map(\.id)) == ids)
+    }
+
     @Test func titles() {
         #expect(Chat.title(fromFileName: URL(fileURLWithPath: "/x/WhatsApp Chat - Anna Schmidt.zip")) == "Anna Schmidt")
         #expect(Chat.title(fromFileName: URL(fileURLWithPath: "/x/WhatsApp Chat with Team.txt")) == "Team")

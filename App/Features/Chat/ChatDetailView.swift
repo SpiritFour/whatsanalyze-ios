@@ -39,7 +39,6 @@ struct ChatDetailView: View {
                                 .fontWeight(.semibold)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(loaded.highlights == nil)
                     }
                 }
             }
@@ -63,7 +62,7 @@ struct ChatDetailView: View {
         } else if let failure {
             ContentUnavailableView("Couldn't open this chat", systemImage: "exclamationmark.bubble", description: Text(failure))
         } else {
-            ProgressView("Analysing…")
+            ProgressView("Opening…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.surfaceLight)
                 .environment(\.colorScheme, .light)

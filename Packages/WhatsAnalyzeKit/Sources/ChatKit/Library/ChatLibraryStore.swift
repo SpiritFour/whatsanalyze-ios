@@ -17,7 +17,9 @@ public struct SavedChat: Sendable, Hashable, Codable, Identifiable {
 /// export, so a library of many chats stays small.
 ///
 /// One writer: the app. The share extension only drops files into the inbox
-/// (`ChatInbox`), which the app moves in here.
+/// (`ChatInbox`), which the app moves in here. Changes to the index are made
+/// one at a time (a file from "Open in" and the inbox can arrive together), so
+/// none overwrites another's entry.
 public struct ChatLibraryStore: Sendable {
     public enum Failure: Error, Equatable {
         case noMessages
@@ -27,6 +29,16 @@ public struct ChatLibraryStore: Sendable {
 
     public init(directory: URL) {
         self.directory = directory
+    }
+
+    /// Serialises every read-modify-write of `index.json` in the process.
+    /// Recursive: `importInbox` adds while holding it.
+    private static let lock = StoreLock()
+
+    private func locked<T>(_ body: () throws -> T) rethrows -> T {
+        Self.lock.lock.lock()
+        defer { Self.lock.lock.unlock() }
+        return try body()
     }
 
     private var indexURL: URL { directory.appendingPathComponent("index.json") }
@@ -44,32 +56,34 @@ public struct ChatLibraryStore: Sendable {
     /// the existing entry is returned and moved to the top.
     @discardableResult
     public func add(text: String, title: String, now: Date = .now) throws -> SavedChat {
-        let chat = Chat.parse(text, title: title)
-        let messages = chat.participantMessages
-        guard !messages.isEmpty else { throw Failure.noMessages }
+        try locked {
+            let chat = Chat.parse(text, title: title)
+            let messages = chat.participantMessages
+            guard !messages.isEmpty else { throw Failure.noMessages }
 
-        var chats = list()
-        if let fingerprint = chat.fingerprint, let index = chats.firstIndex(where: { $0.fingerprint == fingerprint }) {
-            chats[index].addedAt = now
+            var chats = list()
+            if let fingerprint = chat.fingerprint, let index = chats.firstIndex(where: { $0.fingerprint == fingerprint }) {
+                chats[index].addedAt = now
+                try write(chats)
+                return chats[index]
+            }
+
+            let saved = SavedChat(
+                id: UUID(),
+                title: title,
+                addedAt: now,
+                fingerprint: chat.fingerprint,
+                messageCount: messages.count,
+                participants: chat.participants,
+                firstDate: messages.first?.date,
+                lastDate: messages.last?.date
+            )
+            try FileManager.default.createDirectory(at: chatsURL, withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: textURL(saved.id), options: .atomic)
+            chats.append(saved)
             try write(chats)
-            return chats[index]
+            return saved
         }
-
-        let saved = SavedChat(
-            id: UUID(),
-            title: title,
-            addedAt: now,
-            fingerprint: chat.fingerprint,
-            messageCount: messages.count,
-            participants: chat.participants,
-            firstDate: messages.first?.date,
-            lastDate: messages.last?.date
-        )
-        try FileManager.default.createDirectory(at: chatsURL, withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: textURL(saved.id), options: .atomic)
-        chats.append(saved)
-        try write(chats)
-        return saved
     }
 
     /// Reads an export file (.zip or .txt) and saves it.
@@ -88,26 +102,32 @@ public struct ChatLibraryStore: Sendable {
     }
 
     public func rename(_ id: UUID, to title: String) throws {
-        var chats = list()
-        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
-        chats[index].title = title
-        try write(chats)
+        try locked {
+            var chats = list()
+            guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+            chats[index].title = title
+            try write(chats)
+        }
     }
 
     public func delete(_ id: UUID) throws {
-        try write(list().filter { $0.id != id })
-        try? FileManager.default.removeItem(at: textURL(id))
+        try locked {
+            try write(list().filter { $0.id != id })
+            try? FileManager.default.removeItem(at: textURL(id))
+        }
     }
 
     /// Moves everything the share extension left in the inbox into the
     /// library. Files that are not chats are dropped, not retried forever.
     public func importInbox(_ inbox: ChatInbox, now: Date = .now) -> [SavedChat] {
-        var added: [SavedChat] = []
-        for item in inbox.pending() {
-            if let saved = try? add(fileAt: item.file, now: now) { added.append(saved) }
-            inbox.remove(item)
+        locked {
+            var added: [SavedChat] = []
+            for item in inbox.pending() {
+                if let saved = try? add(fileAt: item.file, now: now) { added.append(saved) }
+                inbox.remove(item)
+            }
+            return added
         }
-        return added
     }
 
     private func write(_ chats: [SavedChat]) throws {
@@ -118,6 +138,10 @@ public struct ChatLibraryStore: Sendable {
     // Dates as seconds since 2001, lossless (ISO 8601 drops the fraction).
     private static let encoder = JSONEncoder()
     private static let decoder = JSONDecoder()
+}
+
+private final class StoreLock: @unchecked Sendable {
+    let lock = NSRecursiveLock()
 }
 
 /// Where the share extension hands exports to the app, in the App Group
