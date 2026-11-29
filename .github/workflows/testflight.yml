@@ -78,9 +78,11 @@ jobs:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python3 scripts/asc-preflight.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$APP_BUNDLE_ID" "$TEAM_ID"
 
-      # Signed with automatic signing through the API key, so the App Group
-      # entitlements of the app and its share extension end up in the archive;
-      # the export re-signs both for distribution.
+      # Signed ad hoc ("-"): no certificate or profile is needed (automatic
+      # signing would create a development certificate on every run, and the
+      # team is at Apple's limit), yet the App Group entitlements of the app
+      # and its share extension are kept in the archive. The export below
+      # re-signs both for distribution in the cloud.
       - name: Archive
         run: |
           set -o pipefail
@@ -90,12 +92,16 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE_PATH" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            | tee build-archive.log | xcbeautify || (grep -E "error|warning: .*(sign|profile|entitlement)" build-archive.log | head -40; tail -60 build-archive.log; exit 1)
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=- \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_REQUIRED=NO \
+            | tee build-archive.log | xcbeautify || (grep -E "error" build-archive.log | head -40; exit 1)
+          echo "Entitlements in the archive:"
+          for bundle in "$ARCHIVE_PATH"/Products/Applications/*.app "$ARCHIVE_PATH"/Products/Applications/*.app/PlugIns/*.appex; do
+            echo "$bundle"; codesign -d --entitlements - --xml "$bundle" 2>/dev/null | plutil -p - || true
+          done
 
       # Export signs for distribution in the cloud with the API key. The
       # upload is a separate altool step: xcodebuild's own "destination:
