@@ -66,7 +66,7 @@ Repository **secrets**:
 | `APPLE_TEAM_ID` | 10-character Team ID (developer.apple.com → Membership). |
 
 Optional repository **variables**: `APP_BUNDLE_ID` (default
-`com.whatsanalyze.app`), `MACOS_RUNNER` (default `macos-26`).
+`com.whatsanalyze.app`), `MACOS_RUNNER` (default `xcode-27`, GitHub's Xcode 27 image).
 
 Before the first upload, create the app in App Store Connect with that bundle
 id. The build number is the workflow run number.

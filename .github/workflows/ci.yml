@@ -16,15 +16,19 @@ jobs:
 
   app:
     name: App builds (simulator, Xcode 27)
-    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26' }}
+    runs-on: ${{ vars.MACOS_RUNNER || 'xcode-27' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 27
         run: |
           XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          test -n "$XCODE" || { echo "::error::No Xcode 27 on this runner"; exit 1; }
-          sudo xcode-select -s "$XCODE/Contents/Developer"
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          if ! xcodebuild -version | head -1 | grep -q "^Xcode 27"; then
+            echo "::error::Xcode 27 not found. Default: $(xcodebuild -version | head -1). Installed: $(ls /Applications | grep Xcode | tr '\n' ' ')"
+            exit 1
+          fi
+          xcodebuild -version
       - run: brew install xcodegen && xcodegen generate
       - name: Build
         run: |
