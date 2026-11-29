@@ -80,6 +80,17 @@ def main() -> int:
         return 1
     app = apps["data"][0]["attributes"]
     print(f"App Store Connect key OK; app '{app['name']}' ({app['bundleId']}) found.")
+
+    # Only Admin keys may read the team's users; cloud signing at export needs
+    # an Admin key too ("No Accounts with App Store Connect Access" otherwise).
+    try:
+        get("/v1/users?limit=1", jwt)
+        print("Key has the Admin role.")
+    except urllib.error.HTTPError as error:
+        if error.code == 403:
+            print("::warning::This API key does not look like an Admin key (it may not read the team's users). "
+                  "xcodebuild's cloud signing needs Admin: create a Team key with the Admin role in "
+                  "App Store Connect → Users and Access → Integrations, and replace the three APP_STORE_CONNECT_* secrets.")
     return 0
 
 
