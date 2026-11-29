@@ -40,10 +40,10 @@ Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, Swift Charts, StoreKit 2.
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` | ✅ style, me, times, notices, paper, size, preview, share · ⏳ live preview while editing |
 | `stores/subscription.ts`, Stripe functions | `Store.swift` (StoreKit 2) | ✅ products, entitlements, updates listener, restore |
 | `composables/useOneTimePurchase.ts` (`unlocksChat`) | `Store.handle` + `AccessState.unlockedChats` | ✅ consumable tied to the chat fingerprint |
-| `stores/wrapped/uploadAccessStore.ts` | `AccessState.lastFreeWrappedDay` | ✅ one free Wrapped/day |
+| `stores/wrapped/uploadAccessStore.ts` | `AccessState.wrappedChats` | ✅ 3 free chats in total (the web had 1/day) |
 | `i18n/` (en, de, es, fr, it, pt) | `Localizable.xcstrings` | ⏳ English source only; import translations |
-| `composables/useAnalytics.ts` (GA4) | — | ⏳ decide: none, TelemetryDeck, or Firebase Analytics (App Privacy label!) |
-| Sentry | — | ⏳ optional: Sentry Cocoa or rely on Xcode Organizer crashes |
+| `composables/useAnalytics.ts` (GA4) | — | ❌ none for now: no analytics SDK |
+| Sentry | — | ❌ none for now: crashes via Xcode Organizer / TestFlight feedback |
 
 ## Paywall matrix
 
@@ -54,7 +54,7 @@ Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, Swift Charts, StoreKit 2.
 | Chat PDF, whole chat | — | ✅ that chat | ✅ |
 | PDF Pro looks (romance, vintage, midnight, pastel, contrast, later custom/fonts/cover/wallpaper) | preview only | ✅ that chat | ✅ |
 | Analytics pages inside the PDF | — | ✅ that chat | ✅ |
-| Wrapped | 1 new chat / day | — | unlimited |
+| Wrapped | 3 different chats in total (replays free) | — | unlimited |
 
 Rules live in `ChatKit/Access/Access.swift` (`AccessState.allows`) and are unit
 tested; the app only asks `store.access.allows(...)`.
@@ -104,16 +104,15 @@ tested; the app only asks `store.access.allows(...)`.
 
 ### Phase 5 — Release
 - Localisation (de, es, fr, it, pt from the web's i18n), App Store screenshots,
-  privacy label ("Data Not Collected" if no analytics SDK), App Review notes
+  privacy label "Data Not Collected" (no analytics or crash SDK), App Review notes
   explaining WhatsApp export.
+- Keep the free-Wrapped count and per-chat PDF unlocks in the Keychain (they
+  are in UserDefaults now, so reinstalling resets them).
 - Optional: unlocks synced via iCloud key-value store (consumables are not
   restorable by StoreKit), library of saved chats (SwiftData), widgets.
 
-## Open questions
-- Bundle id and app name on the App Store (default here: `com.whatsanalyze.app`).
-- One-time purchase as **per-chat consumable** (web parity, implemented) or a
-  **lifetime non-consumable** (simpler, restorable)? `ProductID` and
-  `Store.refreshEntitlements` make either a small change.
-- Should Wrapped's daily limit be on at launch (the web currently has it off,
-  `WRAPPED_PAYWALL_ENABLED = false`)?
-- Analytics/crash SDK, or none?
+## Decisions taken
+- Bundle id: `com.whatsanalyze.app`.
+- One-time purchase: per-chat consumable (web parity) for now.
+- Wrapped: 3 different chats free in total, then Pro.
+- No analytics or crash-reporting SDK for now.

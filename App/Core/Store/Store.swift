@@ -30,12 +30,12 @@ final class Store {
     private enum Key {
         static let unlockedChats = "store.unlockedChats"
         static let pendingChat = "store.pendingChatFingerprint"
-        static let freeWrappedDay = "access.lastFreeWrappedDay"
+        static let wrappedChats = "access.wrappedChats"
     }
 
     init() {
         access.unlockedChats = Set(defaults.stringArray(forKey: Key.unlockedChats) ?? [])
-        access.lastFreeWrappedDay = defaults.string(forKey: Key.freeWrappedDay)
+        access.wrappedChats = Set(defaults.stringArray(forKey: Key.wrappedChats) ?? [])
     }
 
     func start() async {
@@ -94,10 +94,10 @@ final class Store {
 
     // MARK: Free allowances
 
-    func markFreeWrappedUsed() {
-        guard !access.isPro else { return }
-        let today = AccessState.dayKey()
-        access.lastFreeWrappedDay = today
-        defaults.set(today, forKey: Key.freeWrappedDay)
+    /// Counts a chat against the free Wrapped limit; reopening it stays free.
+    func markWrapped(chatFingerprint: String?) {
+        guard !access.isPro, let chatFingerprint else { return }
+        access.wrappedChats.insert(chatFingerprint)
+        defaults.set(Array(access.wrappedChats), forKey: Key.wrappedChats)
     }
 }

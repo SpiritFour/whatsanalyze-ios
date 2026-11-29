@@ -59,11 +59,12 @@ struct WrappedView: View {
         }
     }
 
-    /// One new Wrapped a day for free, as on the web (`uploadAccessStore`).
+    /// Three different chats for free, then Pro (`Feature.freeWrappedChats`).
     private func checkAccess() {
         guard !unlocked else { return }
-        if store.access.allows(.wrapped(today: AccessState.dayKey())) {
-            store.markFreeWrappedUsed()
+        let fingerprint = chat.fingerprint
+        if store.access.allows(.wrapped(chatFingerprint: fingerprint)) {
+            store.markWrapped(chatFingerprint: fingerprint)
             unlocked = true
         }
     }
@@ -71,8 +72,9 @@ struct WrappedView: View {
     private var gate: some View {
         VStack(spacing: 16) {
             Text("🎁").font(.system(size: 72))
-            Text("Today's free Wrapped is used").font(.title.bold())
-            Text("Come back tomorrow for another chat, or get Pro to unwrap them all.")
+            Text("You've unwrapped your \(Feature.freeWrappedChats) free chats").font(.title.bold())
+                .multilineTextAlignment(.center)
+            Text("Those stay free to replay. Get Pro to unwrap every other chat.")
                 .multilineTextAlignment(.center)
             Button("Get Pro") { showingPaywall = true }
                 .buttonStyle(.borderedProminent)

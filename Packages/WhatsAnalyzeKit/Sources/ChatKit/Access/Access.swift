@@ -7,14 +7,18 @@ public struct AccessState: Sendable, Hashable, Codable {
     public var isPro: Bool
     /// Chats unlocked by a single purchase each, by `Chat.fingerprint`.
     public var unlockedChats: Set<String>
-    /// Local day (YYYY-MM-DD) the free Wrapped was last used.
-    public var lastFreeWrappedDay: String?
+    /// Chats already unwrapped for free, by `Chat.fingerprint`. Reopening one
+    /// of them is always free; a new one counts against `freeWrappedChats`.
+    public var wrappedChats: Set<String>
 
-    public init(isPro: Bool = false, unlockedChats: Set<String> = [], lastFreeWrappedDay: String? = nil) {
+    public init(isPro: Bool = false, unlockedChats: Set<String> = [], wrappedChats: Set<String> = []) {
         self.isPro = isPro
         self.unlockedChats = unlockedChats
-        self.lastFreeWrappedDay = lastFreeWrappedDay
+        self.wrappedChats = wrappedChats
     }
+
+    /// Free Wrapped stories left, for the paywall's wording.
+    public var freeWrappedLeft: Int { max(0, Feature.freeWrappedChats - wrappedChats.count) }
 }
 
 /// Every gated thing in the app, and who gets it. Mirrors the web app:
@@ -22,17 +26,18 @@ public struct AccessState: Sendable, Hashable, Codable {
 /// - the chat PDF is free for its first 100 messages in the free looks; the
 ///   full PDF and the Pro looks come with Pro or a one-time purchase that
 ///   unlocks that one chat (`unlocksChat` on the web);
-/// - Wrapped is one new chat a day for free, unlimited with Pro
-///   (`uploadAccessStore`; off on the web for now, see `wrappedPaywallEnabled`).
+/// - Wrapped is free for 3 different chats in total, unlimited with Pro. (The
+///   web had one a day, `uploadAccessStore`; the app uses an overall limit.)
 public enum Feature: Sendable, Hashable {
     case analytics
     case fullPDF(chatFingerprint: String?)
     case proPDFDesign(chatFingerprint: String?)
-    case wrapped(today: String)
+    case wrapped(chatFingerprint: String?)
     /// Coming with the next phases; Pro only.
     case analyticsInPDF, groupComparison
 
-    public static let wrappedPaywallEnabled = true
+    /// Different chats Wrapped unwraps without Pro.
+    public static let freeWrappedChats = 3
 }
 
 extension AccessState {
@@ -44,15 +49,12 @@ extension AccessState {
         case .fullPDF(let fingerprint), .proPDFDesign(let fingerprint):
             guard let fingerprint else { return false }
             return unlockedChats.contains(fingerprint)
-        case .wrapped(let today):
-            return !Feature.wrappedPaywallEnabled || lastFreeWrappedDay != today
+        case .wrapped(let fingerprint):
+            if let fingerprint, wrappedChats.contains(fingerprint) { return true }
+            return wrappedChats.count < Feature.freeWrappedChats
         case .analyticsInPDF, .groupComparison:
             return false
         }
     }
 
-    public static func dayKey(_ date: Date = .now, calendar: Calendar = .current) -> String {
-        let p = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", p.year!, p.month!, p.day!)
-    }
 }

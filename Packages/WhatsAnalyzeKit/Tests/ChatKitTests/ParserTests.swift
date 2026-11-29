@@ -96,10 +96,16 @@ private func components(_ date: Date) -> DateComponents {
         var access = AccessState()
         #expect(access.allows(.analytics))
         #expect(!access.allows(.fullPDF(chatFingerprint: "abc")))
-        #expect(access.allows(.wrapped(today: "2026-11-29")))
-        access.lastFreeWrappedDay = "2026-11-29"
-        #expect(!access.allows(.wrapped(today: "2026-11-29")))
-        #expect(access.allows(.wrapped(today: "2026-11-30")))
+        #expect(access.allows(.wrapped(chatFingerprint: "a")))
+        access.wrappedChats = ["a", "b"]
+        #expect(access.freeWrappedLeft == 1)
+        #expect(access.allows(.wrapped(chatFingerprint: "c")))
+        access.wrappedChats.insert("c")
+        #expect(access.freeWrappedLeft == 0)
+        // A fourth chat needs Pro; the three already unwrapped replay for free.
+        #expect(!access.allows(.wrapped(chatFingerprint: "d")))
+        #expect(access.allows(.wrapped(chatFingerprint: "b")))
+        #expect(AccessState(isPro: true, wrappedChats: ["a", "b", "c"]).allows(.wrapped(chatFingerprint: "d")))
         access.unlockedChats = ["abc"]
         #expect(access.allows(.fullPDF(chatFingerprint: "abc")))
         #expect(!access.allows(.fullPDF(chatFingerprint: "other")))
