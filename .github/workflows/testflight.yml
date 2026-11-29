@@ -78,11 +78,11 @@ jobs:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python3 scripts/asc-preflight.py "$ASC_KEY_PATH" "$ASC_KEY_ID" "$ASC_ISSUER_ID" "$APP_BUNDLE_ID" "$TEAM_ID"
 
-      # Signed ad hoc ("-"): no certificate or profile is needed (automatic
-      # signing would create a development certificate on every run, and the
-      # team is at Apple's limit), yet the App Group entitlements of the app
-      # and its share extension are kept in the archive. The export below
-      # re-signs both for distribution in the cloud.
+      # Archived unsigned: automatic signing would create a development
+      # certificate on every run (the team is at Apple's limit), and Xcode
+      # does not allow ad-hoc signing for iOS. The App Group entitlements of
+      # the app and its share extension are then stamped on with codesign, so
+      # the export's distribution re-sign in the cloud carries them over.
       - name: Archive
         run: |
           set -o pipefail
@@ -93,14 +93,33 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$ARCHIVE_PATH" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=- \
-            PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             | tee build-archive.log | xcbeautify || (grep -E "error" build-archive.log | head -40; exit 1)
-          echo "Entitlements in the archive:"
-          for bundle in "$ARCHIVE_PATH"/Products/Applications/*.app "$ARCHIVE_PATH"/Products/Applications/*.app/PlugIns/*.appex; do
-            echo "$bundle"; codesign -d --entitlements - --xml "$bundle" 2>/dev/null | plutil -p - || true
+
+      - name: Add entitlements to the archive
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          APP=$(ls -d "$ARCHIVE_PATH"/Products/Applications/*.app | head -1)
+          ENTITLEMENTS="$RUNNER_TEMP/entitlements.plist"
+          cat > "$ENTITLEMENTS" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.application-groups</key>
+            <array><string>group.$APP_BUNDLE_ID</string></array>
+          </dict>
+          </plist>
+          PLIST
+          # Inside out: frameworks and the extension before the app around them.
+          find "$APP" -name "*.framework" -type d -print0 | xargs -0 -I{} codesign --force --sign - "{}"
+          for bundle in "$APP"/PlugIns/*.appex "$APP"; do
+            [ -e "$bundle" ] || continue
+            codesign --force --sign - --entitlements "$ENTITLEMENTS" --generate-entitlement-der "$bundle"
+            echo "$bundle:"; codesign -d --entitlements - --xml "$bundle" 2>/dev/null | plutil -p -
           done
 
       # Export signs for distribution in the cloud with the API key. The
