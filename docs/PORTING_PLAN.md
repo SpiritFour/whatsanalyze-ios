@@ -68,15 +68,27 @@ tested; the app only asks `store.access.allows(...)`.
   Analytics, PDF tool, Wrapped, StoreKit paywall, StoreKit config for local tests.
 - CI: Linux package tests + simulator build on PRs; TestFlight on `main`.
 
-### Phase 1 — First TestFlight (internal)
+### Phase 1a — WhatsApp integration (done)
+- Share extension `WhatsAnalyzeShare`: WhatsApp → Export Chat → WhatsAnalyze.
+  It keeps only the chat text (no media) and drops it in the App Group inbox
+  (`ChatInbox`); the app imports it when it comes to the foreground and opens it.
+  "Open in" via document types stays as a second route.
+- Saved chats (`ChatLibraryStore`: `index.json` + one text file per chat in
+  the App Group container), rename, delete, the same export kept once.
+- Start page: the library, or the export guide when it is empty; the guide is
+  also behind the "?" button.
+- A chat opens on its analytics; PDF and Wrapped (main action) sit in the
+  bottom toolbar.
+- Not possible on iOS: a share extension cannot launch its app, so after
+  sharing the user taps Done and opens WhatsAnalyze; the new chat opens on
+  its own.
+
+### Phase 1 — First TestFlight (internal) (done)
 1. App Store Connect: create app record (bundle id), the subscription group
    "Pro" with monthly (+ €4.99 intro month) and yearly, the consumable
    "Full chat PDF"; fill tax/banking (needed before IAP works in TestFlight).
 2. Run the TestFlight workflow; smoke test on device with real exports from
    iOS **and** Android, in several languages and 12/24 h clocks.
-3. **Share extension** (`WhatsAnalyzeShare`): WhatsApp's export share sheet
-   lists share extensions more reliably than document types. Needs an App Group
-   to hand the file to the app.
 4. Large chats: parse with progress; measure 100k+ message exports; move PDF
    rendering off the main actor (draw in a detached task; UIKit text drawing is
    thread-safe for PDF contexts).

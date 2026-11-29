@@ -2,20 +2,26 @@ import SwiftUI
 
 @main
 struct WhatsAnalyzeApp: App {
-    @State private var model = AppModel()
+    @State private var library = ChatLibrary()
     @State private var store = Store()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(model)
+                .environment(library)
                 .environment(store)
-                // WhatsApp's "Export chat" → "WhatsAnalyze" in the share sheet,
-                // or a .zip / .txt opened from Files.
+                // A .zip / .txt handed over through "Open in" or from Files.
                 .onOpenURL { url in
-                    Task { await model.importChat(from: url) }
+                    Task { await library.importFile(url) }
                 }
                 .task { await store.start() }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Chats the share extension saved while the app was in the background.
+            if phase == .active {
+                Task { await library.importInbox() }
+            }
         }
     }
 }

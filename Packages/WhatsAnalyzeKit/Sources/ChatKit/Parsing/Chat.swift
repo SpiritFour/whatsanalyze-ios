@@ -25,11 +25,16 @@ public struct Chat: Sendable, Hashable, Codable {
     }
 
     public static func load(from url: URL) throws -> Chat {
-        let text = try ChatArchive.readText(from: url)
-        let title = url.deletingPathExtension().lastPathComponent
-            .replacingOccurrences(of: "WhatsApp Chat - ", with: "")
-            .replacingOccurrences(of: "WhatsApp Chat with ", with: "")
-        return parse(text, title: title)
+        parse(try ChatArchive.readText(from: url), title: title(fromFileName: url))
+    }
+
+    /// "WhatsApp Chat - Anna.zip" → "Anna"; the export names the chat.
+    public static func title(fromFileName url: URL) -> String {
+        let name = url.deletingPathExtension().lastPathComponent
+        for prefix in ["WhatsApp Chat - ", "WhatsApp Chat with ", "WhatsApp-Chat mit ", "Chat de WhatsApp con ", "Discussion WhatsApp avec ", "Chat WhatsApp con ", "Conversa do WhatsApp com "] where name.hasPrefix(prefix) {
+            return String(name.dropFirst(prefix.count))
+        }
+        return name.isEmpty ? "WhatsApp Chat" : name
     }
 
     /// What people wrote: no notices.

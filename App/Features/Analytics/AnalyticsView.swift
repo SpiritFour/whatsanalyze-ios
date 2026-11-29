@@ -32,7 +32,6 @@ struct AnalyticsView: View {
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle("Analytics")
     }
 
     // MARK: Cards

@@ -32,9 +32,16 @@ targets:
       Release: Config/App.xcconfig
     sources:
       - path: App
+      - path: Shared
     dependencies:
       - package: WhatsAnalyzeKit
         product: ChatKit
+      - target: WhatsAnalyzeShare
+    entitlements:
+      path: App/WhatsAnalyze.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(APP_BUNDLE_ID)
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -49,6 +56,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        AppGroupIdentifier: group.$(APP_BUNDLE_ID)
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -64,6 +72,47 @@ targets:
               - public.zip-archive
               - com.pkware.zip-archive
               - public.plain-text
+
+  # "WhatsAnalyze" in WhatsApp's Export Chat share sheet.
+  WhatsAnalyzeShare:
+    type: app-extension
+    platform: iOS
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    dependencies:
+      - package: WhatsAnalyzeKit
+        product: ChatKit
+    entitlements:
+      path: ShareExtension/WhatsAnalyzeShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.$(APP_BUNDLE_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).share
+        PRODUCT_NAME: WhatsAnalyzeShare
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: WhatsAnalyze
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupIdentifier: group.$(APP_BUNDLE_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $extensionItem, SUBQUERY($extensionItem.attachments, $attachment,
+              ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.zip-archive"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "com.pkware.zip-archive"
+              OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
+              ).@count >= 1).@count >= 1
 
 schemes:
   WhatsAnalyze:

@@ -99,6 +99,18 @@ def main() -> int:
     except urllib.error.HTTPError as error:
         print(f"::warning::Could not read bundle ids ({error.code}).")
 
+    # Automatic signing makes a development profile while archiving, and
+    # Apple only issues one for a team with at least one registered device.
+    try:
+        devices = get("/v1/devices?filter[status]=ENABLED&limit=1", jwt)
+        if not devices.get("data"):
+            print("::warning::No devices are registered in this team. Archiving with automatic signing needs one: "
+                  "register an iPhone under Certificates, Identifiers & Profiles → Devices.")
+        else:
+            print("At least one device is registered.")
+    except urllib.error.HTTPError as error:
+        print(f"::warning::Could not read devices ({error.code}).")
+
     # Only Admin keys may read the team's users; cloud signing at export needs
     # an Admin key too ("No Accounts with App Store Connect Access" otherwise).
     try:

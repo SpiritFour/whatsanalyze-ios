@@ -17,3 +17,5 @@ DerivedData/
 *.dSYM.zip
 xcuserdata/
 .DS_Store
+ShareExtension/Info.plist
+*.entitlements

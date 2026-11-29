@@ -14,7 +14,9 @@ Config/App.xcconfig              bundle id / team defaults; CI adds Config/Signi
 App/                             SwiftUI app
   App/                           entry point, root navigation
   Core/                          AppModel (import + analysis), StoreKit store
-  Features/Home|Analytics|PDF|Wrapped|Paywall
+  Features/Library|Chat|Analytics|PDF|Wrapped|Paywall
+ShareExtension/                  "WhatsAnalyze" in WhatsApp's Export Chat share sheet
+Shared/                          code in both the app and the extension (App Group paths)
   Resources/                     assets, string catalog, StoreKit test config, sample chat
 Packages/WhatsAnalyzeKit/        Foundation-only Swift package, runs on Linux too
   Sources/ChatKit/Parsing        WhatsApp parser (port of whatsapp-chat-parser), zip reading
@@ -22,6 +24,7 @@ Packages/WhatsAnalyzeKit/        Foundation-only Swift package, runs on Linux to
   Sources/ChatKit/Wrapped        Wrapped highlights (port of highlights.js)
   Sources/ChatKit/PDF            PDF styles and options (port of chatStyles.ts)
   Sources/ChatKit/Access         paywall rules
+  Sources/ChatKit/Library        saved chats and the share-extension inbox
 .github/workflows/ci.yml         package tests on Linux + simulator build
 .github/workflows/testflight.yml archive with Xcode 27, upload to TestFlight
 ```

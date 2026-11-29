@@ -1,28 +1,30 @@
 import SwiftUI
 
 struct RootView: View {
-    @Environment(AppModel.self) private var model
+    @Environment(ChatLibrary.self) private var library
 
     var body: some View {
-        NavigationStack {
-            switch model.phase {
-            case .empty:
-                HomeView()
-            case .loading:
-                ProgressView("Reading your chat…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .loaded(let loaded):
-                ChatHomeView(loaded: loaded)
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label("Couldn't read this chat", systemImage: "exclamationmark.bubble")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try another file") { model.reset() }
-                        .buttonStyle(.borderedProminent)
+        @Bindable var library = library
+        NavigationStack(path: $library.path) {
+            LibraryView()
+                .navigationDestination(for: UUID.self) { id in
+                    ChatDetailView(id: id)
                 }
+        }
+        .overlay {
+            if library.isImporting {
+                ProgressView("Adding chat…")
+                    .padding(24)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 20))
             }
+        }
+        .alert("Couldn't add this chat", isPresented: Binding(
+            get: { library.importError != nil },
+            set: { if !$0 { library.importError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(library.importError ?? "")
         }
     }
 }
