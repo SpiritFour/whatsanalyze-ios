@@ -71,11 +71,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
         guard let root = Self.root else { throw Failure.missingBundle }
         if let webView, isReady { return webView }
         if webView == nil {
-            let configuration = WKWebViewConfiguration()
-            configuration.setURLSchemeHandler(BundleSchemeHandler(root: root), forURLScheme: Self.scheme)
-            configuration.userContentController.add(self, name: "ready")
-            configuration.userContentController.add(self, name: "progress")
-            configuration.websiteDataStore = .nonPersistent()
+            let configuration = Self.configuration(root: root, handler: self, messages: ["ready", "progress"])
             let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 1200), configuration: configuration)
             // In a window, but out of sight: a web view outside any window
             // can be suspended by the system while it works.
@@ -89,6 +85,21 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
         await withCheckedContinuation { waitingForReady.append($0) }
         return webView!
     }
+
+    /// A web view setup that serves the bundled pages and nothing else.
+    static func configuration(root: URL, handler: WKScriptMessageHandler, messages: [String]) -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.setURLSchemeHandler(BundleSchemeHandler(root: root), forURLScheme: scheme)
+        for name in messages {
+            configuration.userContentController.add(handler, name: name)
+        }
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        return configuration
+    }
+
+    static var bundleRoot: URL? { root }
 
     private static var keyWindow: UIWindow? {
         UIApplication.shared.connectedScenes
@@ -113,7 +124,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler {
 
 /// Serves the files of the bundled `WebEmbed` folder to the web view.
 @MainActor
-private final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
+final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
     let root: URL
 
     init(root: URL) {

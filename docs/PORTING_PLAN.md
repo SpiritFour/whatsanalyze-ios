@@ -18,6 +18,15 @@ Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, Swift Charts, StoreKit 2.
 | **XcodeGen (`project.yml`), no committed `.xcodeproj`.** | No merge conflicts in project files; CI generates the project. |
 | **Prices mirror `utils/pricing.ts`.** | Pro €9.99/month with €4.99 first month (intro offer), one chat's full PDF €7.99. Yearly Pro is new for iOS (suggested €59.99). |
 
+## Design sync with the web (decided)
+
+Wrapped and the chat PDF are not ported: the app runs the web app's own code
+in a web view (`WebEmbed/`, see its README). The web repo is not changed;
+its files are copied verbatim by `npm run sync` at a recorded commit
+(`WebEmbed/WEB_VERSION`), and the app is updated by syncing again. Analytics,
+the library, the share extension and the paywall stay native SwiftUI, styled
+with the web's design tokens (`App/Core/Theme.swift`).
+
 ## Web → iOS map
 
 | Web (whatsanalyze repo) | iOS | Status |

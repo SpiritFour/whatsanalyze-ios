@@ -5,7 +5,7 @@
   "description": "The web app's own PDF (and later Wrapped) code, bundled for the iOS app's web view. Sources in web/ are copied verbatim from the whatsanalyze repo by scripts/sync-web.sh; never edit them here.",
   "scripts": {
     "sync": "sh scripts/sync-web.sh",
-    "sprite": "node web/scripts/build-twemoji-sprite.mjs",
+    "sprite": "cd web && node scripts/build-twemoji-sprite.mjs",
     "build": "npm run sprite && vite build",
     "test": "node scripts/smoke-test.mjs"
   },
@@ -13,17 +13,32 @@
     "@expo-google-fonts/courier-prime": "0.4.1",
     "@expo-google-fonts/lora": "0.4.2",
     "@expo-google-fonts/nunito": "0.4.2",
+    "@mdi/js": "^7.4.47",
     "@twemoji/api": "17.0.3",
     "@twemoji/svg": "15.0.0",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "autoprefixer": "^10.6.1",
+    "chart.js": "^4.5.1",
+    "chartjs-adapter-date-fns": "^3.0.0",
+    "date-fns": "^4.4.0",
     "emoji-aware": "3.1.1",
     "jspdf": "4.2.1",
     "jszip": "3.10.2",
     "moment": "2.31.0",
+    "motion": "^13.4.1",
+    "pinia": "^4.0.3",
+    "postcss": "^8.5.28",
+    "sass": "^1.105.0",
     "stopwords-de": "0.3.0",
     "stopwords-en": "0.3.0",
+    "tailwindcss": "^3.4.19",
+    "unplugin-auto-import": "^21.1.0",
+    "unplugin-vue-components": "^32.1.0",
     "vue": "3.5.43",
+    "vue-chartjs": "^5.3.4",
     "vue-i18n": "11.4.12",
-    "whatsapp-chat-parser": "4.0.2"
+    "whatsapp-chat-parser": "4.0.2",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "vite": "8.3.0"

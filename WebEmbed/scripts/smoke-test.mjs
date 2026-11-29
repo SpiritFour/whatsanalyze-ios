@@ -12,7 +12,7 @@ const here = fileURLToPath(new URL("..", import.meta.url));
 const root = resolve(here, "../App/Resources/WebEmbed");
 const chatPath = process.argv[2] ?? resolve(here, "../App/Resources/sample-chat.txt");
 const outDir = process.argv[3] ?? here;
-const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".ttf": "font/ttf", ".png": "image/png" };
+const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".ttf": "font/ttf", ".png": "image/png" };
 
 const server = createServer(async (req, res) => {
   try {
@@ -56,5 +56,29 @@ for (const [name, fullAccess, options] of [
     process.exitCode = 1;
   }
 }
+// Wrapped: the web's story for the same chat, at iPhone size.
+const phone = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 });
+phone.on("pageerror", (e) => {
+  console.log("wrapped pageerror:", e.message);
+  process.exitCode = 1;
+});
+await phone.addInitScript(() => {
+  window.webkit = { messageHandlers: { ready: { postMessage() {} }, close: { postMessage() {} } } };
+});
+await phone.goto(`http://127.0.0.1:${port}/wrapped.html`);
+await phone.waitForFunction(() => window.WhatsAnalyzeWrapped);
+await phone.evaluate((request) => window.WhatsAnalyzeWrapped.show(request), {
+  text, title: "Emma & Leo", locale: "en", isSample: true,
+});
+await phone.waitForSelector(".story-slide");
+const slides = await phone.locator(".story-progress__track").count();
+console.log(`wrapped: ${slides} slides`);
+if (slides < 5) process.exitCode = 1;
+for (let index = 0; index < Math.min(slides, Number(process.env.SHOTS ?? 0)); index++) {
+  await phone.waitForTimeout(1600);
+  await phone.screenshot({ path: join(outDir, `smoke-wrapped-${String(index).padStart(2, "0")}.png`) });
+  await phone.mouse.click(330, 500);
+}
+
 await browser.close();
 server.close();

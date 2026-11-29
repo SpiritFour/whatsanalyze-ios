@@ -1,57 +1,37 @@
-import Charts
 import ChatKit
 import SwiftUI
+import WebKit
 
-/// The Wrapped story (`pages/wrapped/results.vue`): full-screen slides built
-/// from what this chat has to tell, a slide left out when its numbers are
-/// missing. Phase 1 ports Cover, Total, Clock, Podium, Texting age, Roles,
-/// Records and Finale; the rest are on the porting plan.
+/// The Wrapped story: the web app's own story (WebEmbed, `wrapped.html`)
+/// full screen, so it looks and plays exactly as on whatsanalyze.com. The
+/// app decides who may watch it: three different chats free, then Pro.
 struct WrappedView: View {
-    let chat: Chat
-    let highlights: Highlights
-    let topEmojis: [ChatAnalysis.Count]
+    let loaded: ChatLibrary.LoadedChat
 
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var index = 0
     @State private var unlocked = false
     @State private var showingPaywall = false
 
-    private var slides: [Slide] {
-        var list: [Slide] = [.cover, .total, .clock]
-        if !topEmojis.isEmpty { list.append(.podium) }
-        if highlights.people.contains(where: { $0.age != nil }) { list.append(.textingAge) }
-        if highlights.people.contains(where: { $0.role != nil }) { list.append(.roles) }
-        list += [.records, .finale]
-        return list
-    }
-
-    enum Slide: Hashable { case cover, total, clock, podium, textingAge, roles, records, finale }
-
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(hex: "#0f766e"), Color(hex: "#312e81")], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .ignoresSafeArea()
+        ZStack(alignment: .topTrailing) {
+            Theme.surfaceDark.ignoresSafeArea()
 
             if unlocked {
-                TabView(selection: $index) {
-                    ForEach(Array(slides.enumerated()), id: \.offset) { offset, slide in
-                        SlideView(slide: slide, chat: chat, highlights: highlights, topEmojis: topEmojis)
-                            .tag(offset)
-                            .padding(24)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .always))
+                WrappedWebView(text: loaded.text, title: loaded.saved.title, onClose: { dismiss() })
+                    .ignoresSafeArea()
             } else {
                 gate
             }
-        }
-        .foregroundStyle(.white)
-        .overlay(alignment: .topTrailing) {
-            Button("Close", systemImage: "xmark.circle.fill") { dismiss() }
+
+            Button("Close", systemImage: "xmark") { dismiss() }
                 .labelStyle(.iconOnly)
-                .font(.title)
-                .padding()
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(.black.opacity(0.35), in: .circle)
+                .padding(.trailing, 16)
+                .padding(.top, 22)
         }
         .onAppear(perform: checkAccess)
         .sheet(isPresented: $showingPaywall, onDismiss: checkAccess) {
@@ -62,7 +42,7 @@ struct WrappedView: View {
     /// Three different chats for free, then Pro (`Feature.freeWrappedChats`).
     private func checkAccess() {
         guard !unlocked else { return }
-        let fingerprint = chat.fingerprint
+        let fingerprint = loaded.chat.fingerprint
         if store.access.allows(.wrapped(chatFingerprint: fingerprint)) {
             store.markWrapped(chatFingerprint: fingerprint)
             unlocked = true
@@ -70,129 +50,103 @@ struct WrappedView: View {
     }
 
     private var gate: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 18) {
+            Spacer()
             Text("🎁").font(.system(size: 72))
-            Text("You've unwrapped your \(Feature.freeWrappedChats) free chats").font(.title.bold())
+            Text("You've unwrapped your \(Feature.freeWrappedChats) free chats")
+                .font(.title.bold())
                 .multilineTextAlignment(.center)
             Text("Those stay free to replay. Get Pro to unwrap every other chat.")
                 .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.inkInvertMuted)
             Button("Get Pro") { showingPaywall = true }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(.black)
+                .buttonStyle(AccentPillButtonStyle())
+                .padding(.top, 8)
+            Spacer()
         }
+        .foregroundStyle(Theme.inkInvert)
         .padding(32)
     }
 }
 
-private struct SlideView: View {
-    let slide: WrappedView.Slide
-    let chat: Chat
-    let highlights: Highlights
-    let topEmojis: [ChatAnalysis.Count]
+/// The web view playing `wrapped.html` for one chat.
+private struct WrappedWebView: UIViewRepresentable {
+    let text: String
+    let title: String
+    let onClose: () -> Void
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Spacer()
-            content
-            Spacer()
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        guard let root = WebEmbed.bundleRoot else { return WKWebView() }
+        let configuration = WebEmbed.configuration(root: root, handler: context.coordinator, messages: ["ready", "close"])
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.isOpaque = false
+        webView.backgroundColor = UIColor(hex: "#0d1418")
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.isScrollEnabled = false
+        webView.uiDelegate = context.coordinator
+        webView.navigationDelegate = context.coordinator
+        context.coordinator.webView = webView
+        webView.load(URLRequest(url: URL(string: "\(WebEmbed.scheme)://app/wrapped.html")!))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
+        let parent: WrappedWebView
+        weak var webView: WKWebView?
+
+        init(parent: WrappedWebView) {
+            self.parent = parent
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 
-    @ViewBuilder private var content: some View {
-        switch slide {
-        case .cover:
-            Text(verbatim: "\(highlights.year)").font(.system(size: 96, weight: .black))
-            Text(chat.title).font(.largeTitle.bold())
-            Text("Your year in this chat").font(.title3)
-        case .total:
-            Text("Together you sent").font(.title2)
-            Text(highlights.totals.messages.formatted()).font(.system(size: 72, weight: .black)).monospacedDigit()
-            Text("messages on \(highlights.totals.daysActive) days — \(highlights.totals.perActiveDay) a day when you talked.")
-                .font(.title3)
-        case .clock:
-            Text("Your peak hour").font(.title2)
-            Text(hourLabel(highlights.peakHour)).font(.system(size: 64, weight: .black))
-            Chart(Array(highlights.hours.enumerated()), id: \.offset) { hour, count in
-                BarMark(x: .value("Hour", hour), y: .value("Messages", count))
-                    .foregroundStyle(hour == highlights.peakHour ? Color.white : Color.white.opacity(0.4))
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            switch message.name {
+            case "ready":
+                Task { await show() }
+            case "close":
+                parent.onClose()
+            default:
+                break
             }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .frame(height: 160)
-        case .podium:
-            Text("Your most used emoji").font(.title2)
-            HStack(alignment: .bottom, spacing: 16) {
-                ForEach(Array(topEmojis.prefix(3).enumerated()), id: \.offset) { place, emoji in
-                    VStack {
-                        Text(emoji.value).font(.system(size: place == 0 ? 80 : 56))
-                        Text(emoji.count.formatted()).font(.headline)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-        case .textingAge:
-            Text("You text like you are…").font(.title2)
-            ForEach(highlights.people.filter { $0.age != nil }) { person in
-                HStack {
-                    Text(person.name).font(.title3.bold())
-                    Spacer()
-                    Text("\(person.age ?? 0)").font(.system(size: 44, weight: .black))
-                    if let emoji = person.ageEmoji { Text(emoji).font(.largeTitle) }
-                }
-            }
-        case .roles:
-            Text("Everyone has a role").font(.title2)
-            ForEach(highlights.people.filter { $0.role != nil }) { person in
-                HStack {
-                    Text(person.role?.emoji ?? "").font(.largeTitle)
-                    VStack(alignment: .leading) {
-                        Text(person.name).font(.title3.bold())
-                        Text(roleName(person.role!)).font(.headline).opacity(0.8)
-                    }
-                }
-            }
-        case .records:
-            Text("Records").font(.title2)
-            record("Longest streak", "\(highlights.streak.days) days")
-            record("Busiest day", "\(highlights.busiestDay.count) messages")
-            record("Longest silence", "\(highlights.silence.days) days")
-            if let emoji = highlights.totals.topEmoji { record("Top emoji", emoji) }
-        case .finale:
-            Text("That was \(String(highlights.year))").font(.largeTitle.bold())
-            Text("Made with WhatsAnalyze — on your iPhone, without uploading a word.")
-                .font(.title3)
         }
-    }
 
-    private func record(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack {
-            Text(label).font(.title3)
-            Spacer()
-            Text(value).font(.title2.bold())
+        private func show() async {
+            let request: [String: Any] = [
+                "text": parent.text,
+                "title": parent.title,
+                "locale": Locale.current.language.languageCode?.identifier ?? "en",
+                "isSample": false,
+            ]
+            _ = try? await webView?.callAsyncJavaScript(
+                "return await window.WhatsAnalyzeWrapped.show(request)",
+                arguments: ["request": request],
+                contentWorld: .page
+            )
         }
-    }
 
-    private func hourLabel(_ hour: Int) -> String {
-        let date = Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now
-        return date.formatted(.dateTime.hour())
-    }
+        /// Links to the website (target=_blank) open in Safari.
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url, url.scheme?.hasPrefix("http") == true {
+                UIApplication.shared.open(url)
+            }
+            return nil
+        }
 
-    private func roleName(_ role: Highlights.Role) -> LocalizedStringKey {
-        switch role {
-        case .nightOwl: "Night owl"
-        case .earlyBird: "Early bird"
-        case .novelist: "Novelist"
-        case .minimalist: "Minimalist"
-        case .speedster: "Speedster"
-        case .ghost: "Ghost"
-        case .starter: "Conversation starter"
-        case .emojiPoet: "Emoji poet"
-        case .machineGun: "Machine gun"
-        case .interrogator: "Interrogator"
-        case .comedian: "Comedian"
-        case .paparazzi: "Paparazzi"
+        /// The story never navigates away inside the app.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+            guard let url = navigationAction.request.url else { return .cancel }
+            if url.scheme == WebEmbed.scheme { return .allow }
+            if url.scheme?.hasPrefix("http") == true { UIApplication.shared.open(url) }
+            return .cancel
         }
     }
 }

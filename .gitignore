@@ -22,6 +22,6 @@ ShareExtension/Info.plist
 
 # Web embed: dependencies and build output (built by CI, see WebEmbed/)
 WebEmbed/node_modules/
-WebEmbed/static/
+WebEmbed/web/static/twemoji-sprite.json
 App/Resources/WebEmbed/
 WebEmbed/smoke-*.pdf

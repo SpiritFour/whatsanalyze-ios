@@ -10,8 +10,13 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 web=$(cd "${1:-$here/../../whatsanalyze}" && pwd)
 
+# PDF: what ChatPdfTool.vue uses. Wrapped: the story player and its slides
+# (what pages/wrapped/results.vue mounts), the parser and the stores.
 entries="utils/pdf/chatPdf.ts utils/pdf/chatLabels.ts utils/pdf/chatDesign.ts utils/pdf/chatStyles.ts \
-utils/transformChatData.js utils/systemMessages.js utils/translations.js utils/wrapped/translations.js utils/pricing.ts"
+utils/transformChatData.js utils/systemMessages.js utils/translations.js utils/wrapped/translations.js utils/pricing.ts \
+components/wrapped/StoryCarousel.vue $(cd "$web" && ls components/wrapped/Stories/*.vue) \
+utils/wrapped/parsing/index.ts stores/wrapped/stats.ts composables/useWrappedStory.ts utils/wrapped/story.ts \
+assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs"
 
 rm -rf "$here/web"
 mkdir -p "$here/web"

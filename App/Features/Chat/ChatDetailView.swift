@@ -40,8 +40,8 @@ struct ChatDetailView: View {
                 }
             }
             .fullScreenCover(isPresented: $showingWrapped) {
-                if let loaded, let highlights = loaded.highlights {
-                    WrappedView(chat: loaded.chat, highlights: highlights, topEmojis: loaded.analysis.topEmojis)
+                if let loaded {
+                    WrappedView(loaded: loaded)
                 }
             }
             .task(id: id) {

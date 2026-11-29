@@ -1,0 +1,777 @@
+/**
+ * Every analytics event the site sends.
+ *
+ * Dispatches window.gtag('event', name, params) -> Google Analytics 4
+ * (Property 262743198 / GA_MEASUREMENT_ID). GTM/Bing Ads is not used.
+ *
+ * Events go through the typed helpers below rather than `trackEvent` directly,
+ * so the set of event names is the set of methods here. There used to be a
+ * second, untyped `gtagEvent` path alongside this one, carrying Universal
+ * Analytics' event_category/event_label vocabulary that GA4 has no use for —
+ * ten components fired both and every action was counted twice.
+ */
+import { CURRENCY, INTRO_PRICE, ONE_TIME_PRICE } from "~/utils/pricing";
+import { cleanPath, contentGroupFor } from "~/utils/cleanPath";
+
+export { cleanPath, contentGroupFor };
+/* eslint-disable no-unused-vars -- ambient type declaration, not a real binding */
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  }
+}
+/* eslint-enable no-unused-vars */
+
+/**
+ * Where an AI analysis was asked for: the AI tool page, the analyzer's
+ * results, the cloud offered after the on-device AI couldn't run, or a
+ * reading someone sent (pages/s.vue).
+ */
+export type AiSource = "tool" | "results" | "fallback" | "shared";
+
+export interface EventParams {
+  [key: string]: string | number | boolean | null | undefined;
+}
+
+/**
+ * Ensures gtag function exists on window, matching the official gtag.js bootstrap.
+ * This guarantees events called before or after gtag.js loads are queued and processed.
+ */
+function ensureGtag(): boolean {
+  if (typeof window === "undefined") return false;
+
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== "function") {
+    // `arguments`, not a rest array: gtag.js only replays Arguments objects
+    // off the dataLayer and silently skips plain arrays.
+    window.gtag = function () {
+      window.dataLayer?.push(arguments);
+    };
+  }
+  return true;
+}
+
+/**
+ * Sanitizes event names to adhere to GA4 rules:
+ * - 1 to 40 characters
+ * - Only alphanumeric and underscores
+ * - Must start with a letter
+ * - Lowercase snake_case
+ */
+export function sanitizeEventName(rawName: string): string {
+  if (!rawName) return "custom_event";
+
+  // Replace spaces, dashes, dots with underscores
+  let name = rawName
+    .trim()
+    .replace(/[\s\-.]+/g, "_")
+    // Remove any character that is not alphanumeric or underscore
+    .replace(/[^a-zA-Z0-9_]/g, "")
+    .toLowerCase();
+
+  // Ensure it starts with a letter (prefix with 'ev_' if it starts with digit or underscore)
+  if (!/^[a-z]/.test(name)) {
+    name = `ev_${name}`;
+  }
+
+  // Cap at 40 characters
+  return name.slice(0, 40);
+}
+
+/**
+ * Sanitizes event parameters:
+ * - Parameter names must be valid snake_case identifiers
+ * - Strings trimmed and capped at 100 characters
+ * - Numbers kept as numbers (not stringified)
+ * - Undefined/null/NaN cleaned up
+ */
+export function sanitizeParams(
+  rawParams?: EventParams,
+): Record<string, string | number | boolean> {
+  if (!rawParams) return {};
+
+  const clean: Record<string, string | number | boolean> = {};
+
+  for (const [key, val] of Object.entries(rawParams)) {
+    if (val === undefined || val === null) continue;
+
+    // Clean key
+    const cleanKey = key
+      .trim()
+      .replace(/[\s\-.]+/g, "_")
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .toLowerCase()
+      .slice(0, 40);
+
+    if (!cleanKey) continue;
+
+    if (typeof val === "number") {
+      if (Number.isFinite(val)) {
+        clean[cleanKey] = Math.round(val * 100) / 100;
+      }
+    } else if (typeof val === "boolean") {
+      clean[cleanKey] = val;
+    } else {
+      const strVal = String(val).trim().slice(0, 100);
+      clean[cleanKey] = strVal;
+    }
+  }
+
+  return clean;
+}
+
+/** A GA4 ecommerce item. Ids match what the Stripe webhook reports. */
+export interface AnalyticsItem {
+  item_id: string;
+  item_name: string;
+  price: number;
+  quantity: number;
+}
+
+export const ITEM_FULL_PDF: AnalyticsItem = {
+  item_id: "full_chat_pdf",
+  item_name: "Full Chat PDF",
+  price: ONE_TIME_PRICE,
+  quantity: 1,
+};
+
+// Priced at the intro month, which is what checkout charges.
+export const ITEM_PRO_SUBSCRIPTION: AnalyticsItem = {
+  item_id: "pro_subscription",
+  item_name: "WhatsAnalyze Pro Subscription",
+  price: INTRO_PRICE,
+  quantity: 1,
+};
+
+export type ContentGroup = string;
+
+/**
+ * Re-exported for backwards compatibility and single-source canonical pathing.
+ */
+
+export const GA_MEASUREMENT_ID = "G-XYC2EWGZZ3";
+
+/**
+ * Tags every following page_view and event with the canonical page path.
+ * Without send_page_view:false every call would add a page_view of its own.
+ */
+export function setContentGroup(path: string): void {
+  if (!ensureGtag()) return;
+  const clean = contentGroupFor(path);
+  window.gtag?.("config", GA_MEASUREMENT_ID, {
+    content_group: clean,
+    clean_path: clean,
+    send_page_view: false,
+  });
+}
+
+/**
+ * Core event tracking function. `items` bypasses sanitizeParams, which would
+ * stringify the array.
+ */
+export function trackEvent(
+  name: string,
+  params?: EventParams,
+  items?: AnalyticsItem[],
+): void {
+  if (!ensureGtag()) return;
+
+  const eventName = sanitizeEventName(name);
+  const cleanParams: Record<string, unknown> = sanitizeParams(params);
+  if (items) cleanParams.items = items;
+  if (!cleanParams.clean_path && typeof window !== "undefined") {
+    cleanParams.clean_path = cleanPath(window.location.pathname);
+  }
+  try {
+    if (typeof window.gtag === "function") {
+      window.gtag("event", eventName, cleanParams);
+    }
+  } catch (err) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("[Analytics] Failed to track event:", eventName, err);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Typed Domain-Specific Tracking Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * E-Commerce & Subscriptions
+ */
+export const analyticsEcommerce = {
+  /**
+   * The price of something was put in front of the visitor: a paywall, the
+   * pricing card, the subscribe page. First step of GA's Purchase journey.
+   */
+  viewItem(source: string, item: AnalyticsItem, sourcePage?: string) {
+    trackEvent(
+      "view_item",
+      {
+        source,
+        // Where the visitor came to the price from, e.g. the AI analyzer.
+        source_page: sourcePage ? cleanPath(sourcePage) : undefined,
+        currency: CURRENCY,
+        value: item.price,
+      },
+      [item],
+    );
+  },
+
+  /** A click on a "subscribe"/"get Pro" link that leads to the pricing. */
+  pricingCtaClick(source: string) {
+    trackEvent("pricing_cta_click", { source });
+  },
+
+  /**
+   * The visitor picked a plan and is sent to Stripe. There is no cart, so
+   * add_to_cart and begin_checkout are the same click; both are sent because
+   * GA's Purchase and Checkout journeys each start from one of them. Amounts
+   * come from utils/pricing.ts, which the Stripe prices are configured with.
+   */
+  beginCheckout(options: {
+    checkoutType: "subscription" | "one_time";
+    source: string;
+    /** The page the visitor came to the price from, as for viewItem. */
+    sourcePage?: string;
+  }) {
+    const item =
+      options.checkoutType === "subscription"
+        ? ITEM_PRO_SUBSCRIPTION
+        : ITEM_FULL_PDF;
+    const params = {
+      checkout_type: options.checkoutType,
+      source: options.source,
+      source_page: options.sourcePage
+        ? cleanPath(options.sourcePage)
+        : undefined,
+      currency: CURRENCY,
+      value: item.price,
+    };
+    trackEvent("add_to_cart", params, [item]);
+    trackEvent("begin_checkout", params, [item]);
+  },
+
+  // No `purchase` here on purpose. It is sent from the Stripe webhook
+  // (`functions/src/analytics/measurementProtocol.ts`), which sees every
+  // paid cent plus the renewals no browser is around for. GA4 does not
+  // deduplicate by transaction id, so exactly one sender may exist.
+
+  /**
+   * Back from Stripe with a paid session. Deliberately not `purchase` —
+   * that one is the webhook's, and GA4 does not deduplicate.
+   */
+  checkoutCompleted(checkoutType: "subscription" | "one_time", source: string) {
+    trackEvent("checkout_completed", {
+      checkout_type: checkoutType,
+      source,
+    });
+  },
+
+  checkoutCancelled(source: string) {
+    trackEvent("checkout_cancelled", { source });
+  },
+
+  customerPortalOpened(subscriptionId?: string) {
+    trackEvent("customer_portal_opened", {
+      subscription_id: subscriptionId || "unknown",
+    });
+  },
+
+  subscriptionVerified(method: "auto_param" | "manual_code" | "email_link") {
+    trackEvent("subscription_verified", { method });
+  },
+};
+
+/**
+ * Where an AI analysis ran; "preview" is the free, shortened cloud run, and
+ * "sample" the sample chat's reading, made in advance (utils/ai/sample.ts).
+ */
+type AiMode = "local" | "cloud" | "preview" | "sample";
+
+/**
+ * Standalone Tools (/tools/* and ToolDropzone)
+ */
+export const analyticsTools = {
+  /**
+   * A design option changed in the WhatsApp-to-PDF tool: what people try,
+   * and whether it is a Pro option.
+   */
+  pdfDesignChange(option: string, value: string | boolean, pro: boolean) {
+    trackEvent("pdf_design_change", {
+      option,
+      value: String(value),
+      pro,
+    });
+  },
+  /** The "Pro design is in the full PDF" note was shown, and where. */
+  pdfProNote(where: "panel" | "download") {
+    trackEvent("pdf_pro_note_shown", { where });
+  },
+  /** The Print button printed the PDF, the free preview or the whole chat. */
+  pdfPrint(full: boolean) {
+    trackEvent("pdf_print", { full });
+  },
+  hubClick(toolName: string) {
+    trackEvent("tool_hub_click", { tool_name: toolName });
+  },
+
+  fileUploaded(
+    toolName: string,
+    fileType: "txt" | "zip" | "other",
+    source: "drop" | "picker" = "picker",
+  ) {
+    const sourcePage =
+      typeof window !== "undefined"
+        ? cleanPath(window.location.pathname)
+        : `/tools/${toolName}/`;
+    trackEvent("tool_file_uploaded", {
+      tool_name: toolName,
+      file_type: fileType,
+      upload_source: source,
+      source_page: sourcePage,
+    });
+    trackEvent("file_upload_started", {
+      file_type: fileType,
+      upload_method: source,
+      tool_name: toolName,
+      source_page: sourcePage,
+    });
+  },
+
+  sampleLoaded(toolName: string) {
+    trackEvent("tool_sample_loaded", { tool_name: toolName });
+  },
+
+  analyzed(toolName: string, messageCount: number, durationMs?: number) {
+    trackEvent("tool_analyzed", {
+      tool_name: toolName,
+      message_count: messageCount,
+      duration_ms: durationMs ? Math.round(durationMs) : undefined,
+    });
+  },
+
+  /**
+   * An AI analysis was started, on the device or in the cloud.
+   * `background`: whether the reader said what the chat doesn't show.
+   */
+  aiStarted(
+    mode: AiMode,
+    question: string,
+    source: AiSource,
+    background: boolean,
+  ) {
+    // The preset's id or "custom", never what was typed; nor the background.
+    trackEvent("ai_analysis_started", {
+      ai_mode: mode,
+      ai_question: question,
+      source,
+      ai_background: background,
+    });
+  },
+
+  /** The mobile-data warning before the on-device model download. */
+  aiDataWarning(reason: "cellular" | "unknown") {
+    trackEvent("ai_data_warning", { reason });
+  },
+
+  aiFinished(mode: AiMode, durationMs: number, source: AiSource) {
+    trackEvent("ai_analysis_finished", {
+      ai_mode: mode,
+      source,
+      duration_ms: Math.round(durationMs),
+    });
+  },
+
+  /**
+   * An AI analysis ended in an error: a known code or the raw message.
+   * `phase` is where, as for aiAbandoned: download, read, write or cloud.
+   */
+  aiFailed(mode: AiMode, reason: string, phase?: string) {
+    trackEvent("ai_analysis_failed", {
+      ai_mode: mode,
+      reason: reason.slice(0, 100),
+      phase,
+    });
+  },
+
+  /**
+   * The on-device AI isn't offered on this device, and why: no_webgpu,
+   * no_adapter, gpu_limits, gpu_device or storage (utils/ai/localCheck.js).
+   */
+  aiLocalUnavailable(reason: string) {
+    trackEvent("ai_local_unavailable", { reason });
+  },
+
+  /**
+   * The visitor gave up: left the page mid-run, or turned down the mobile-data
+   * download. `phase` is where: data_warning, download, read, write or cloud.
+   */
+  aiAbandoned(mode: AiMode, phase: string, durationMs = 0) {
+    trackEvent("ai_analysis_abandoned", {
+      ai_mode: mode,
+      phase,
+      duration_ms: Math.round(durationMs),
+    });
+  },
+
+  /**
+   * A follow-up sent to the AI coach after a report. Never its text, nor the
+   * reader's background: only whether there was one.
+   */
+  aiCoachMessage(
+    mode: "local" | "cloud" | "sample",
+    kind: "ask" | "reply",
+    background: boolean,
+  ) {
+    trackEvent("ai_coach_message", {
+      ai_mode: mode,
+      coach_kind: kind,
+      ai_background: background,
+    });
+  },
+
+  /** The coach showed support resources instead of an answer. */
+  aiCoachSafety(source: "keywords" | "model") {
+    trackEvent("ai_coach_safety", { source });
+  },
+
+  /*
+   * A reading sent to the other person in the chat (utils/ai/sendReading.js):
+   * previewed, sent through WhatsApp, opened by them, and their own reading
+   * after it. `question` is the preset's id or "none", the only things that
+   * can be sent. Never names, the reading or the link.
+   */
+  aiSharePreviewed(question: string) {
+    trackEvent("ai_share_previewed", { ai_question: question });
+  },
+
+  aiShareSent(question: string) {
+    trackEvent("ai_share_sent", { ai_question: question, method: "whatsapp" });
+  },
+
+  aiShareOpened(question: string) {
+    trackEvent("ai_share_opened", { ai_question: question });
+  },
+
+  /** Whoever opened a sent reading finished one of their own chat. */
+  aiShareConverted(mode: AiMode, question: string) {
+    trackEvent("ai_share_converted", { ai_mode: mode, ai_question: question });
+  },
+
+  error(toolName: string, errorCode: string) {
+    trackEvent("tool_error", {
+      tool_name: toolName,
+      error_code: errorCode,
+    });
+  },
+
+  ctaClick(
+    toolName: string,
+    ctaType:
+      | "full_analyzer"
+      | "export_guide"
+      | "subscribe"
+      | "ai"
+      | "scroll_to_dropzone"
+      | "hero_dropzone"
+      | "sample"
+      | "pdf_tool"
+      | "other",
+  ) {
+    trackEvent("tool_cta_click", {
+      tool_name: toolName,
+      cta_type: ctaType,
+    });
+  },
+};
+
+/**
+ * Core Chat Analyzer (Main flow)
+ */
+export const analyticsChat = {
+  uploadStarted(
+    fileType: "txt" | "zip" | "other",
+    uploadMethod: "drop" | "picker" | "shared" = "picker",
+    sourcePage?: string,
+  ) {
+    trackEvent("file_upload_started", {
+      file_type: fileType,
+      upload_method: uploadMethod,
+      source_page:
+        sourcePage ||
+        (typeof window !== "undefined"
+          ? cleanPath(window.location.pathname)
+          : undefined),
+    });
+  },
+
+  parsedSuccess(
+    messageCount: number,
+    participantCount?: number,
+    durationMs?: number,
+  ) {
+    trackEvent("file_parsed_success", {
+      message_count: messageCount,
+      participant_count: participantCount,
+      duration_ms: durationMs ? Math.round(durationMs) : undefined,
+    });
+  },
+
+  parsedError(errorCode: string) {
+    trackEvent("file_parsed_error", {
+      error_code: sanitizeEventName(errorCode),
+    });
+  },
+
+  chatAnalyzed(participantCount: number, isGroup: boolean) {
+    trackEvent("chat_analyzed", {
+      chat_type: isGroup ? "group" : "pair",
+      participant_count: participantCount,
+    });
+  },
+
+  participantChanged() {
+    trackEvent("select_participant", { action: "change_ego" });
+  },
+
+  share(
+    method: "native_share" | "clipboard" | "image_download",
+    contentType: string,
+  ) {
+    trackEvent("share", {
+      method,
+      content_type: contentType,
+    });
+  },
+
+  /** Someone opened a highlights share link instead of analyzing a chat. */
+  sharedHighlightsOpened() {
+    trackEvent("shared_highlights_view");
+  },
+
+  download(
+    fileType:
+      | "pdf_sample"
+      | "pdf_full"
+      | "pdf_full_court"
+      | "pdf_full_chat"
+      | "chart_image",
+    chartName?: string,
+  ) {
+    trackEvent("file_download", {
+      file_type: fileType,
+      chart_name: chartName,
+    });
+  },
+
+  /** The PDF was built and handed to the browser to save. */
+  pdfGenerated(
+    fileType: "pdf_sample" | "pdf_full" | "pdf_full_court" | "pdf_full_chat",
+    /** The chat tool's design, which shows what ends up in real PDFs. */
+    design?: { style: string; font: string; paper: string; pro: boolean },
+  ) {
+    trackEvent("pdf_generated", {
+      file_type: fileType,
+      ...(design
+        ? {
+            pdf_style: design.style,
+            pdf_font: design.font,
+            pdf_paper: design.paper,
+            pdf_pro_design: design.pro,
+          }
+        : {}),
+    });
+  },
+};
+
+/**
+ * Wrapped Story Flow
+ */
+export const analyticsWrapped = {
+  slideView(slideName: string, slideIndex: number) {
+    trackEvent("story_slide_view", {
+      slide_name: slideName,
+      slide_index: slideIndex,
+    });
+  },
+
+  paywallViewed(source: "upload_gate" | "card_click" | "other") {
+    trackEvent("paywall_viewed", { source });
+  },
+
+  reminderRequested() {
+    trackEvent("free_reminder_requested");
+  },
+
+  storyShared(method: "native" | "copy" | "whatsapp") {
+    trackEvent("story_shared", { method });
+  },
+
+  /** A share image left the story: which card, and through what. */
+  cardShared(
+    card: "summary" | "age" | "roles" | "sync",
+    method: "native" | "download",
+  ) {
+    trackEvent("wrapped_card_shared", { card, method });
+  },
+
+  /** A guess before a reveal. Which question and whether it was right. */
+  guessAnswered(
+    question: "talker" | "emoji" | "replier" | "funny",
+    correct: boolean,
+  ) {
+    trackEvent("wrapped_guess", { question, correct });
+  },
+
+  /** The made-up chat's story, opened from the landing page. */
+  sampleOpened() {
+    trackEvent("wrapped_sample_opened");
+  },
+
+  resultsViewed(isShared: boolean) {
+    trackEvent("wrapped_results_viewed", {
+      source: isShared ? "shared_link" : "own_upload",
+    });
+  },
+};
+
+/** Why a chat was not saved on the device. */
+export type LibraryNotKeptReason =
+  "opt_out" | "unavailable" | "quota" | "error";
+
+/**
+ * Saved chats (docs/saved-chats.md). Kinds and counts only: never a chat's
+ * name, its people or a word of what it says. `source` is where it happened:
+ * an upload surface ("home", "tool_ai", "wrapped", …) or where a saved chat
+ * was opened from ("home_list", "picker", a landing page's name).
+ */
+export const analyticsLibrary = {
+  /** A chat was saved on this device, as every upload is by default. */
+  saved(
+    source: string,
+    chat: { isGroup: boolean; isNew: boolean; savedChats: number },
+  ) {
+    trackEvent("library_saved", {
+      source,
+      chat_type: chat.isGroup ? "group" : "pair",
+      // false when the upload was a chat already saved
+      is_new: chat.isNew,
+      saved_chats: chat.savedChats,
+    });
+  },
+
+  /**
+   * Not saved: "Don't keep" (opt_out), or the browser refused (a private
+   * window or blocked storage: unavailable; a full disk: quota).
+   */
+  notKept(reason: LibraryNotKeptReason, source: string) {
+    trackEvent("library_not_kept", { reason, source });
+  },
+
+  /** A saved chat was opened, and how many days since it last was. */
+  opened(source: string, daysSinceOpened: number) {
+    trackEvent("library_opened", {
+      source,
+      days_since_opened: daysSinceOpened,
+    });
+  },
+
+  /** One chat or everything forgotten by hand, or old chats after 90 days. */
+  forgotten(scope: "chat" | "all" | "expired", count: number) {
+    trackEvent("library_forgotten", { scope, chat_count: count });
+  },
+
+  /** A backup file was downloaded, or one was restored. */
+  backup(action: "download" | "restore", count: number) {
+    trackEvent("library_backup", { action, chat_count: count });
+  },
+};
+
+/**
+ * Site-wide interactions that belong to no single product.
+ */
+export const analyticsSite = {
+  /** A CTA that scrolls the visitor to an upload box rather than navigating. */
+  jumpToUpload(source: string) {
+    trackEvent("jump_to_upload", { source });
+  },
+
+  pwaInstall(outcome: "accepted" | "dismissed") {
+    trackEvent("pwa_install", { outcome });
+  },
+
+  languageChanged(from: string, to: string) {
+    trackEvent("language_changed", { from, to });
+  },
+
+  /** The PayPal donate button on the results page. */
+  donateClicked(source: string) {
+    trackEvent("donate_clicked", { source });
+  },
+};
+
+/**
+ * The GA identifiers of this browser, read straight off the cookies gtag
+ * writes. Purchases are reported from the Stripe webhook, which sees the money
+ * but not the visitor — these are what let it file the sale under the campaign
+ * that brought the buyer in, instead of as a new direct user.
+ *
+ * Both are empty when GA never loaded: an ad blocker, or a visitor who
+ * declined the analytics cookies. The webhook still books the revenue, and it
+ * stays unattributed — which is what declining is supposed to mean.
+ */
+export function getAnalyticsIds(): {
+  clientId?: string;
+  sessionId?: string;
+  contentGroup?: ContentGroup;
+} {
+  const cookies = new Map<string, string>();
+  if (typeof document !== "undefined") {
+    for (const entry of document.cookie.split(";")) {
+      const separator = entry.indexOf("=");
+      if (separator === -1) continue;
+      cookies.set(entry.slice(0, separator).trim(), entry.slice(separator + 1));
+    }
+  }
+
+  // "GA1.1.1234567890.1700000000" — the client id is the last two parts.
+  const ga = cookies.get("_ga");
+  const clientId = ga ? ga.split(".").slice(-2).join(".") : undefined;
+
+  // "GS2.1.s1700000000$o3$g1$..." on the per-property cookie. There is only
+  // one GA4 container on this site, so the suffix does not have to be known.
+  const session = [...cookies.entries()].find(([key]) =>
+    key.startsWith("_ga_"),
+  )?.[1];
+  const sessionId = session
+    ? session.split(".")[2]?.replace(/^s/, "").split("$")[0]
+    : undefined;
+
+  // Only what was actually found: the callable SDK turns an undefined property
+  // into a null on the wire, and a null id has no business reaching Stripe.
+  return {
+    ...(clientId ? { clientId } : {}),
+    ...(sessionId ? { sessionId } : {}),
+    ...(typeof window !== "undefined"
+      ? { contentGroup: contentGroupFor(window.location.pathname) }
+      : {}),
+  };
+}
+
+/**
+ * Nuxt Composable
+ */
+export function useAnalytics() {
+  return {
+    trackEvent,
+    ecommerce: analyticsEcommerce,
+    tools: analyticsTools,
+    chat: analyticsChat,
+    wrapped: analyticsWrapped,
+    library: analyticsLibrary,
+    site: analyticsSite,
+  };
+}
