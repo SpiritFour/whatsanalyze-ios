@@ -123,6 +123,33 @@ def main() -> int:
         return 1
     print(f"App Group capability enabled on {bundle_id} and {bundle_id}.share.")
 
+    # The products the app sells (ProductID in App/Core/Store/Store.swift)
+    # must exist with exactly these ids; a missing one leaves the paywall
+    # empty. A warning only: TestFlight builds are useful without them.
+    try:
+        import os
+        import re
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "..", "App", "Core", "Store", "Store.swift"), encoding="utf-8") as source:
+            wanted = set(re.findall(r'static let \w+ = "(com\.[\w.]+)"', source.read()))
+        app_id = apps["data"][0]["id"]
+        found = {}
+        groups = get(f"/v1/apps/{app_id}/subscriptionGroups?include=subscriptions&limit=50", jwt)
+        for item in groups.get("included", []):
+            if item.get("type") == "subscriptions":
+                found[item["attributes"]["productId"]] = item["attributes"].get("state")
+        purchases = get(f"/v1/apps/{app_id}/inAppPurchasesV2?limit=200", jwt)
+        for item in purchases.get("data", []):
+            found[item["attributes"]["productId"]] = item["attributes"].get("state")
+        for product in sorted(wanted):
+            state = found.get(product)
+            if state is None:
+                print(f"::warning::Product {product} does not exist in App Store Connect yet.")
+            else:
+                print(f"Product {product}: {state}")
+    except (OSError, urllib.error.HTTPError, KeyError) as error:
+        print(f"::warning::Could not check the products ({error}).")
+
     # Only Admin keys may read the team's users; cloud signing at export needs
     # an Admin key too ("No Accounts with App Store Connect Access" otherwise).
     try:

@@ -7,7 +7,7 @@ import StoreKit
 enum ProductID {
     /// Pro, auto-renewing. Mirrors the web's €9.99/month with the first month
     /// at €4.99 (configure that as an introductory offer).
-    static let proMonthly = "com.whatsanalyze.pro.monthly"
+    static let proMonthly = "com.whatsanalyze.pro.month"
     static let proYearly = "com.whatsanalyze.pro.yearly"
     /// The full PDF of one chat, bought once (€7.99 on the web). A consumable:
     /// each purchase unlocks the chat it was started from.

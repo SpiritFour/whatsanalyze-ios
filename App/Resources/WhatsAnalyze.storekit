@@ -89,7 +89,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "com.whatsanalyze.pro.monthly",
+          "productID" : "com.whatsanalyze.pro.month",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Pro Monthly",
           "subscriptionGroupID" : "21000001",
