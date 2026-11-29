@@ -94,7 +94,10 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             | tee build-archive.log | xcbeautify || (tail -200 build-archive.log; exit 1)
 
-      - name: Export and upload to App Store Connect
+      # Export signs for distribution in the cloud with the API key. The
+      # upload is a separate altool step: xcodebuild's own "destination:
+      # upload" rejects API keys ("No Accounts with App Store Connect Access").
+      - name: Export signed IPA
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
@@ -105,7 +108,7 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>export</string>
             <key>teamID</key><string>$TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
             <key>uploadSymbols</key><true/>
@@ -122,6 +125,19 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             | tee build-export.log || (tail -100 build-export.log; exit 1)
+          IPA=$(ls "$EXPORT_PATH"/*.ipa | head -1)
+          test -f "$IPA" || { echo "::error::Export produced no .ipa"; ls -la "$EXPORT_PATH"; exit 1; }
+          echo "IPA_PATH=$IPA" >> "$GITHUB_ENV"
+
+      - name: Upload to App Store Connect
+        run: |
+          # altool finds the key by its ID in this folder.
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$ASC_KEY_PATH" ~/.appstoreconnect/private_keys/
+          xcrun altool --upload-app --type ios --file "$IPA_PATH" \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
+            2>&1 | tee build-upload.log
+          grep -qiE "error" build-upload.log && ! grep -qi "No errors uploading" build-upload.log && exit 1
           echo "### Uploaded build $BUILD_NUMBER of $APP_BUNDLE_ID to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep logs
@@ -134,4 +150,4 @@ jobs:
 
       - name: Remove API key
         if: always()
-        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 Config/Signing.xcconfig
+        run: rm -rf "$RUNNER_TEMP"/AuthKey_*.p8 ~/.appstoreconnect/private_keys Config/Signing.xcconfig
