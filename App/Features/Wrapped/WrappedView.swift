@@ -145,7 +145,7 @@ private struct WrappedWebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
             guard let url = navigationAction.request.url else { return .cancel }
             if url.scheme == WebEmbed.scheme { return .allow }
-            if url.scheme?.hasPrefix("http") == true { UIApplication.shared.open(url) }
+            if url.scheme?.hasPrefix("http") == true { await UIApplication.shared.open(url) }
             return .cancel
         }
     }
