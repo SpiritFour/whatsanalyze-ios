@@ -1,0 +1,64 @@
+import ChatKit
+import StoreKit
+import SwiftUI
+
+/// Pro, and — when opened from a chat's PDF — the one-time unlock of that chat.
+struct PaywallView: View {
+    /// The chat a one-time purchase would unlock; nil offers Pro only.
+    var chatFingerprint: String?
+    var reason: LocalizedStringKey = "Unlock everything WhatsAnalyze can do"
+
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        SubscriptionStoreView(productIDs: ProductID.subscriptions) {
+            VStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 44))
+                    .foregroundStyle(.brand)
+                Text("WhatsAnalyze Pro")
+                    .font(.largeTitle.bold())
+                Text(reason)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Full chat PDFs, every design", systemImage: "doc.richtext")
+                    Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
+                    Label("Analytics pages in your PDF", systemImage: "chart.bar.xaxis")
+                }
+                .font(.callout)
+            }
+            .padding()
+        }
+        .subscriptionStoreButtonLabel(.multiline)
+        .storeButton(.visible, for: .restorePurchases)
+        .safeAreaInset(edge: .bottom) {
+            if chatFingerprint != nil {
+                ProductView(id: ProductID.chatPDF) {
+                    Image(systemName: "doc.text")
+                        .foregroundStyle(.brand)
+                }
+                .productViewStyle(.compact)
+                .padding()
+                .background(.bar)
+            }
+        }
+        .onInAppPurchaseStart { product in
+            if product.id == ProductID.chatPDF {
+                store.willPurchaseChat(fingerprint: chatFingerprint)
+            }
+        }
+        .onInAppPurchaseCompletion { _, result in
+            if case .success(.success(let verification)) = result {
+                await store.handle(verification)
+                dismiss()
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }
+            }
+        }
+    }
+}

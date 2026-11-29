@@ -1,0 +1,72 @@
+# WhatsAnalyze for iOS
+
+Native iOS 27+ app of [whatsanalyze.com](https://whatsanalyze.com): analytics,
+chat-to-PDF and Wrapped for WhatsApp exports, computed entirely on the device.
+
+See **[docs/PORTING_PLAN.md](docs/PORTING_PLAN.md)** for what is ported, what is
+next, and how features are gated (Pro subscription or one-time purchase).
+
+## Layout
+
+```
+project.yml                      XcodeGen spec (the .xcodeproj is generated, not committed)
+Config/App.xcconfig              bundle id / team defaults; CI adds Config/Signing.xcconfig
+App/                             SwiftUI app
+  App/                           entry point, root navigation
+  Core/                          AppModel (import + analysis), StoreKit store
+  Features/Home|Analytics|PDF|Wrapped|Paywall
+  Resources/                     assets, string catalog, StoreKit test config, sample chat
+Packages/WhatsAnalyzeKit/        Foundation-only Swift package, runs on Linux too
+  Sources/ChatKit/Parsing        WhatsApp parser (port of whatsapp-chat-parser), zip reading
+  Sources/ChatKit/Analytics      analyzer numbers (port of transformChatData.js)
+  Sources/ChatKit/Wrapped        Wrapped highlights (port of highlights.js)
+  Sources/ChatKit/PDF            PDF styles and options (port of chatStyles.ts)
+  Sources/ChatKit/Access         paywall rules
+.github/workflows/ci.yml         package tests on Linux + simulator build
+.github/workflows/testflight.yml archive with Xcode 27, upload to TestFlight
+```
+
+## Develop
+
+```bash
+brew install xcodegen
+xcodegen generate
+open WhatsAnalyze.xcodeproj
+```
+
+Set your team once in `Config/Signing.xcconfig` (git-ignored):
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+APP_BUNDLE_ID = com.whatsanalyze.app
+```
+
+The scheme uses `App/Resources/WhatsAnalyze.storekit`, so purchases work in the
+simulator without App Store Connect.
+
+Package tests (macOS or Linux):
+
+```bash
+swift test --package-path Packages/WhatsAnalyzeKit
+```
+
+## TestFlight
+
+`.github/workflows/testflight.yml` runs on every push to `main` (and by hand).
+It signs automatically through an App Store Connect API key, so no certificates
+or provisioning profiles have to be stored in GitHub.
+
+Repository **secrets**:
+
+| Secret | What |
+| --- | --- |
+| `APP_STORE_CONNECT_KEY_ID` | Key ID of an App Store Connect API key (Users and Access → Integrations → App Store Connect API). Role **Admin** — cloud-managed distribution signing needs it. |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID shown on the same page. |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | Contents of the downloaded `AuthKey_XXXX.p8` (pasted as is, or base64). |
+| `APPLE_TEAM_ID` | 10-character Team ID (developer.apple.com → Membership). |
+
+Optional repository **variables**: `APP_BUNDLE_ID` (default
+`com.whatsanalyze.app`), `MACOS_RUNNER` (default `macos-26`).
+
+Before the first upload, create the app in App Store Connect with that bundle
+id. The build number is the workflow run number.

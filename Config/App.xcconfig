@@ -1,0 +1,10 @@
+// Defaults for local builds. CI writes Config/Signing.xcconfig (git-ignored)
+// from the repository's variables and secrets; locally, create it yourself:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   APP_BUNDLE_ID = com.whatsanalyze.app
+
+APP_BUNDLE_ID = com.whatsanalyze.app
+DEVELOPMENT_TEAM =
+
+#include? "Signing.xcconfig"
