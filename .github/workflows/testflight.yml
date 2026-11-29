@@ -131,13 +131,13 @@ jobs:
 
       - name: Upload to App Store Connect
         run: |
+          set -o pipefail
           # altool finds the key by its ID in this folder.
           mkdir -p ~/.appstoreconnect/private_keys
           cp "$ASC_KEY_PATH" ~/.appstoreconnect/private_keys/
           xcrun altool --upload-app --type ios --file "$IPA_PATH" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
             2>&1 | tee build-upload.log
-          grep -qiE "error" build-upload.log && ! grep -qi "No errors uploading" build-upload.log && exit 1
           echo "### Uploaded build $BUILD_NUMBER of $APP_BUNDLE_ID to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep logs
