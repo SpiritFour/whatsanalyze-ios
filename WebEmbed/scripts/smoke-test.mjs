@@ -1,0 +1,60 @@
+// Renders the sample chat through the built bundle in headless Chromium, the
+// way the app's web view does, and writes the PDFs next to this script.
+//   node scripts/smoke-test.mjs [chat.txt] [outDir]
+import { createServer } from "node:http";
+import { readFile, writeFile } from "node:fs/promises";
+import { extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? "playwright");
+
+const here = fileURLToPath(new URL("..", import.meta.url));
+const root = resolve(here, "../App/Resources/WebEmbed");
+const chatPath = process.argv[2] ?? resolve(here, "../App/Resources/sample-chat.txt");
+const outDir = process.argv[3] ?? here;
+const types = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".ttf": "font/ttf", ".png": "image/png" };
+
+const server = createServer(async (req, res) => {
+  try {
+    const path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
+    res.end(await readFile(path));
+  } catch {
+    res.writeHead(404).end();
+  }
+}).listen(0);
+const port = server.address().port;
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+// As inside the app's web view: message handlers present, so the PDF is
+// written on the page (no Worker), exactly the path the app takes.
+await page.addInitScript(() => {
+  window.webkit = { messageHandlers: { ready: { postMessage() {} }, progress: { postMessage() {} } } };
+});
+page.on("console", (m) => m.type() === "error" && console.log("console:", m.text()));
+page.on("pageerror", (e) => console.log("pageerror:", e.message));
+await page.goto(`http://127.0.0.1:${port}/pdf.html`);
+await page.waitForFunction(() => window.WhatsAnalyzePDF);
+const text = await readFile(chatPath, "utf8");
+
+for (const [name, fullAccess, options] of [
+  ["free", false, {}],
+  ["full-romance", true, { style: "romance" }],
+]) {
+  const started = Date.now();
+  const base64 = await page.evaluate(
+    (request) => window.WhatsAnalyzePDF.render(request),
+    { text, title: "Emma & Leo", locale: "en", fullAccess, options },
+  );
+  const bytes = Buffer.from(base64, "base64");
+  await writeFile(join(outDir, `smoke-${name}.pdf`), bytes);
+  const pages = (bytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  console.log(`${name}: ${bytes.length} bytes, ${pages} pages, ${Date.now() - started} ms`);
+  if (pages < 3) {
+    console.error(`${name}: expected a cover, analysis and chat pages`);
+    process.exitCode = 1;
+  }
+}
+await browser.close();
+server.close();

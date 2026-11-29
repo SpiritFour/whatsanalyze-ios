@@ -78,9 +78,13 @@ public struct ChatLibraryStore: Sendable {
         try add(text: ChatArchive.readText(from: url), title: Chat.title(fromFileName: url), now: now)
     }
 
+    /// The export's text, as WhatsApp wrote it.
+    public func text(_ saved: SavedChat) throws -> String {
+        String(decoding: try Data(contentsOf: textURL(saved.id)), as: UTF8.self)
+    }
+
     public func chat(_ saved: SavedChat) throws -> Chat {
-        let data = try Data(contentsOf: textURL(saved.id))
-        return Chat.parse(String(decoding: data, as: UTF8.self), title: saved.title)
+        Chat.parse(try text(saved), title: saved.title)
     }
 
     public func rename(_ id: UUID, to title: String) throws {

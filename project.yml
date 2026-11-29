@@ -32,6 +32,14 @@ targets:
       Release: Config/App.xcconfig
     sources:
       - path: App
+        excludes:
+          - Resources/WebEmbed
+      # The web app's code, built by WebEmbed/ (npm run build); a folder
+      # reference so its paths stay as the bundle expects them.
+      - path: App/Resources/WebEmbed
+        type: folder
+        buildPhase: resources
+        optional: true
       - path: Shared
     dependencies:
       - package: WhatsAnalyzeKit

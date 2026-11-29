@@ -66,49 +66,60 @@ public enum ChatPalette {
     public static func color(for index: Int) -> String { people[index % people.count] }
 }
 
-/// What the PDF tool prints: the design the user picked, the messages it
-/// covers, and how much of it this purchase state allows.
-public struct ChatPDFOptions: Sendable, Hashable {
+/// The PDF tool's choices, a subset of the web's `ChatViewOptions`
+/// (`utils/pdf/chatStyles.ts`) with the same names and values. The PDF itself
+/// is made by the web app's own code in the app's web view (WebEmbed/), which
+/// takes `webOptions` as is.
+public struct ChatPDFOptions: Sendable, Hashable, Codable {
     /// The free PDF's length, `CHAT_SAMPLE_COUNT` on the web.
     public static let sampleCount = 100
 
+    public enum TextSize: String, Sendable, CaseIterable, Codable { case s, m, l }
+    public enum Font: String, Sendable, CaseIterable, Codable { case `default`, serif, rounded, typewriter }
+    public enum Paper: String, Sendable, CaseIterable, Codable { case a4, letter, a5 }
+
     public var style: ChatPDFStyle.ID = .iphoneLight
-    /// Whose messages sit on the right, as "me".
-    public var me: String?
+    public var textSize: TextSize = .m
     public var showTimes = true
-    public var hideSystem = true
-    public var textSize: Double = 11
+    public var showNames = false
+    /// Whose messages sit on the right; nil lets the web pick.
+    public var me: String?
+    public var font: Font = .default
     public var paper: Paper = .a4
-
-    public enum Paper: String, Sendable, CaseIterable, Codable {
-        case a4, letter, a5
-
-        /// Points, portrait.
-        public var size: (width: Double, height: Double) {
-            switch self {
-            case .a4: (595.28, 841.89)
-            case .letter: (612, 792)
-            case .a5: (419.53, 595.28)
-            }
-        }
-    }
+    /// One chapter per month, like a book.
+    public var book = false
+    public var hideSystem = false
+    /// The analysis pages after the cover.
+    public var analysis = true
+    public var coverTitle = ""
+    public var dedication = ""
 
     public init() {}
 
-    /// Any choice only Pro or a purchase prints (`isPremiumDesign`).
-    public var isPremiumDesign: Bool { ChatPDFStyle.style(style).isPro }
-
-    /// The design as it may be printed: a Pro style falls back to iPhone
-    /// light without full access (`printableDesign`).
-    public func printable(fullAccess: Bool) -> ChatPDFOptions {
-        guard !fullAccess, isPremiumDesign else { return self }
-        var options = self
-        options.style = .iphoneLight
-        return options
+    /// Anything only Pro or a purchase prints (`isPremiumDesign`).
+    public var isPremiumDesign: Bool {
+        ChatPDFStyle.style(style).isPro
+            || font != .default
+            || book
+            || !coverTitle.trimmingCharacters(in: .whitespaces).isEmpty
+            || !dedication.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    public func messages(of chat: Chat, fullAccess: Bool) -> [ChatMessage] {
-        let list = hideSystem ? chat.participantMessages : chat.messages
-        return fullAccess ? list : Array(list.prefix(Self.sampleCount))
+    /// As JSON for the web code; unset values keep the web's defaults.
+    public var webOptions: [String: Any] {
+        var options: [String: Any] = [
+            "style": style.rawValue,
+            "textSize": textSize.rawValue,
+            "showTimes": showTimes,
+            "showNames": showNames,
+            "font": font.rawValue,
+            "paper": paper.rawValue,
+            "book": book,
+            "hideSystem": hideSystem,
+            "analysis": analysis,
+            "cover": ["title": coverTitle, "dedication": dedication, "color": NSNull(), "photo": false, "faces": true],
+        ]
+        if let me { options["me"] = me }
+        return options
     }
 }

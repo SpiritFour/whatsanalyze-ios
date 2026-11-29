@@ -1,0 +1,31 @@
+{
+  "name": "whatsanalyze-web-embed",
+  "private": true,
+  "type": "module",
+  "description": "The web app's own PDF (and later Wrapped) code, bundled for the iOS app's web view. Sources in web/ are copied verbatim from the whatsanalyze repo by scripts/sync-web.sh; never edit them here.",
+  "scripts": {
+    "sync": "sh scripts/sync-web.sh",
+    "sprite": "node web/scripts/build-twemoji-sprite.mjs",
+    "build": "npm run sprite && vite build",
+    "test": "node scripts/smoke-test.mjs"
+  },
+  "dependencies": {
+    "@expo-google-fonts/courier-prime": "0.4.1",
+    "@expo-google-fonts/lora": "0.4.2",
+    "@expo-google-fonts/nunito": "0.4.2",
+    "@twemoji/api": "17.0.3",
+    "@twemoji/svg": "15.0.0",
+    "emoji-aware": "3.1.1",
+    "jspdf": "4.2.1",
+    "jszip": "3.10.2",
+    "moment": "2.31.0",
+    "stopwords-de": "0.3.0",
+    "stopwords-en": "0.3.0",
+    "vue": "3.5.43",
+    "vue-i18n": "11.4.12",
+    "whatsapp-chat-parser": "4.0.2"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

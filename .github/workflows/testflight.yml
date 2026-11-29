@@ -48,6 +48,10 @@ jobs:
           test -n "$TEAM_ID" || { echo "::error::Secret APPLE_TEAM_ID is missing"; exit 1; }
           printf 'DEVELOPMENT_TEAM = %s\nAPP_BUNDLE_ID = %s\n' "$TEAM_ID" "$APP_BUNDLE_ID" > Config/Signing.xcconfig
 
+      - name: Build the web embed (the web app's PDF code)
+        working-directory: WebEmbed
+        run: npm ci --no-audit --no-fund && npm run build
+
       - name: Generate Xcode project
         run: xcodegen generate
 

@@ -113,10 +113,14 @@ private func components(_ date: Date) -> DateComponents {
         #expect(AccessState(isPro: true).allows(.groupComparison))
     }
 
-    @Test func freePDFFallsBack() {
+    @Test func premiumDesign() {
         var options = ChatPDFOptions()
+        #expect(!options.isPremiumDesign)
         options.style = .romance
-        #expect(options.printable(fullAccess: false).style == .iphoneLight)
-        #expect(options.printable(fullAccess: true).style == .romance)
+        #expect(options.isPremiumDesign)
+        options.style = .iphoneDark
+        options.dedication = "For our 5th anniversary"
+        #expect(options.isPremiumDesign)
+        #expect((options.webOptions["cover"] as? [String: Any])?["dedication"] as? String == "For our 5th anniversary")
     }
 }

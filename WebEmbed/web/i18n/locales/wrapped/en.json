@@ -1,0 +1,729 @@
+{
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "upload": "Upload",
+    "download": "Download",
+    "export": "Export",
+    "share": "Share",
+    "yes": "Yes",
+    "no": "No",
+    "or": "or",
+    "menu": "Menu"
+  },
+  "errorPage": {
+    "notFoundTitle": "This page doesn't exist",
+    "notFoundText": "The link is probably old or mistyped. Everything else is still here.",
+    "genericTitle": "Something went wrong",
+    "genericText": "This page failed to load. Reloading often fixes it — otherwise take one of the links below.",
+    "reload": "Reload page",
+    "backHome": "Back to the chat analyzer",
+    "toWrapped": "Open WhatsApp Wrapped"
+  },
+  "nav": {
+    "mainApp": "WhatsAnalyze Home",
+    "subscription": "Pro Subscription",
+    "subscriptionActive": "Pro active",
+    "privacy": "Privacy",
+    "exportGuide": "How to export",
+    "appTitle": "WhatsApp Wrapped",
+    "selectLanguage": "Select language"
+  },
+  "footer": {
+    "privacyFirst": "Privacy First",
+    "privacyFirstDescription": "Everything runs locally in your browser for guaranteed privacy. If you create a share-link, only encrypted data is saved.",
+    "openSource": "Open Source",
+    "openSourceDescription": "This project is open-source and all code is public on github. Feel free to run it locally and see how it is working.",
+    "checkOnGithub": "Check code on GitHub.",
+    "guides": "Guides",
+    "company": "Company",
+    "madeBy": "Made with ❤ by friends in Munich",
+    "copyright": "© 2026 WhatsApp Wrapped. All rights reserved."
+  },
+  "home": {
+    "hero": {
+      "title": "Wrapped - but for ",
+      "subtitle": "The story of your relationships, told through your WhatsApp chat data",
+      "usedBy": "Used by 1000s of people.",
+      "english": {
+        "tagline": "{year} WhatsApp Wrapped is here",
+        "headline": "Your Chat, Told Like a Story",
+        "descriptionMobile": "Turn a WhatsApp export into a story you tap through: who texts more, your texting age, your chat's roles and a card for your status. Your messages never leave the browser.",
+        "descriptionDesktop": "Turn a WhatsApp export into a story you tap through, like your own private year in review. Guess who texts more, find out your texting age and who the night owl is, then post the card to your status. Everything is worked out on your device; your messages never leave your browser.",
+        "highlights": [
+          "Private by design",
+          "Share cards for your status",
+          "Encrypted share-links",
+          "Saved only on your device"
+        ]
+      }
+    },
+    "sections": {
+      "whatIs": "What is WhatsApp Wrapped",
+      "whatToExpect": "What to expect?",
+      "privacyFirst": "Privacy first",
+      "whatIsSubheading": "A deeper look into your relationships.",
+      "whatToExpectSubheading": "A lot.",
+      "privacyFirstSubheading": "Your chat does not leave your device."
+    },
+    "press": {
+      "eyebrow": "Known from",
+      "title": "Press & community love",
+      "cta": "Read blog",
+      "quotes": [
+        {
+          "quote": "Fun facts and exciting visualizations",
+          "source": "Chip.de",
+          "href": "https://www.chip.de/downloads/webapp-WhatsAnalyze-WhatsApp-analysieren_183369368.html",
+          "logo": "/img/trust-logos/chip_logo.png"
+        },
+        {
+          "quote": "The analysis happens only in your browser",
+          "source": "Giga.de",
+          "href": "https://www.giga.de/news/ueberraschende-einblicke-whatsapp-chats-kostenlos-analysieren/",
+          "logo": "/img/trust-logos/giga_logo.png"
+        },
+        {
+          "quote": "Find out what time you text the most",
+          "source": "Netzwelt.de",
+          "href": "https://www.netzwelt.de/news/187295-whatsapp-webseite-analysiert-chats-1803.html",
+          "logo": "/img/trust-logos/netzwelt.jpeg"
+        }
+      ]
+    },
+    "media": {
+      "eyebrow": "Media gallery",
+      "title": "Relive your chats in cinematic slides",
+      "description": "Tap through the stories behind your most active days, late-night debates, and unforgettable emojis. Everything renders locally so you can share screenshots without leaking raw chat files.",
+      "tagline": "Share-ready in seconds",
+      "cards": [
+        {
+          "eyebrow": "Peak hours",
+          "title": "Heatmaps of your loudest days",
+          "description": "See when the chat never slept with highlight cards for marathon message streaks, voice-note sprees, and late-night drop-ins.",
+          "stat": "Auto-generated in 7 seconds"
+        },
+        {
+          "eyebrow": "Relationship loops",
+          "title": "Relive your year in conversations",
+          "description": "Explore your chats as story-style slides—from the most-used emojis to the message that got the biggest reaction. Our visuals highlight moments, rhythms, and relationships without ever exposing private messages.",
+          "stat": "Everything runs locally in your browser for complete privacy."
+        },
+        {
+          "eyebrow": "Gallery mix",
+          "title": "Shareable story formats",
+          "description": "Portrait, square, and desktop canvases are rendered in one pass so you can ship your recap to Instagram, TikTok, or newsletters instantly.",
+          "stat": "4 optimized aspect ratios"
+        }
+      ]
+    },
+    "subscriptionAd": {
+      "eyebrow": "WhatsAnalyze Pro",
+      "headline": "Unlock the full storytelling experience",
+      "description": "Start for free or upgrade for unlimited uploads, premium exports, and faster processing.",
+      "free": {
+        "badge": "Free",
+        "headline": "Explore at your own pace",
+        "description": "Perfect for testing WhatsAnalyze or creating a one-off recap.",
+        "priceSuffix": "/ forever",
+        "cta": "Start for free",
+        "features": [
+          "Unlimited story sharing and link views",
+          "First chat analysis for free",
+          "No credit card required"
+        ]
+      },
+      "pro": {
+        "badge": "Most popular",
+        "label": "Pro",
+        "headline": "For storytellers & teams",
+        "description": "Unlimited uploads, premium exports, and faster processing for power users.",
+        "priceSuffix": "/ month",
+        "introSuffix": "first month",
+        "followOn": "then {price} / month",
+        "note": "Cancel anytime · share with friends",
+        "loading": "Redirecting to Stripe…",
+        "features": [
+          "Unlimited chat uploads & story generations",
+          "Priority processing and exclusive early features",
+          "Share your subscription with up to 3 friends",
+          "PDF / HD exports for polished recaps"
+        ]
+      },
+      "footnote": "Secure Stripe checkout · no hidden fees",
+      "errors": {
+        "checkoutLinkMissing": "Checkout link missing. Please try again.",
+        "general": "Something went wrong. Please try again."
+      }
+    },
+    "subscription": {
+      "manage": {
+        "title": "Manage your plan",
+        "description": "Manage your plan directly in the Stripe portal—update payment details or cancel whenever you need.",
+        "button": "Manage Subscription",
+        "buttonLoading": "Opening Stripe Portal...",
+        "missingDetails": "Missing subscription details. Please verify again.",
+        "portalError": "Unable to open the Stripe billing portal. Please try again."
+      }
+    },
+    "celebration": {
+      "eyebrow": "Fresh ways to celebrate",
+      "title": "Your private chat recap keeps getting smarter",
+      "description": "From evolving moods to personalized chat moments, WhatsAnalyze Wrapped mirrors everything fans love about Spotify's experience-built for the messages that define your friendships.",
+      "items": [
+        {
+          "badge": "New",
+          "title": "Chat Evolution Timeline",
+          "description": "Track how your moods, pacing, and emoji vocabulary changed month over month. Watch phases appear just like Spotify's Music Evolution — now for your conversations."
+        },
+        {
+          "badge": "Returning Favorite",
+          "title": "Relationship Spotlight",
+          "description": "Reveal your longest conversation streak-style insights for messaging. Identify who kept conversations alive and what percentile fan you are for every friend."
+        },
+        {
+          "badge": "Story Magic",
+          "title": "Message Evolution",
+          "description": "Generate a curated queue of chats, insights, or moments that match each chat phase. Every card links back to the exact moment in your exported data."
+        },
+        {
+          "badge": "Clips & Cameos",
+          "title": "Chat highlights that tell your story",
+          "description": "Each recap is curated like an Instagram story—with subtle animations, emojis, and smart transitions that bring your conversation history to life. See your most active times, funniest exchanges, and longest streaks in a way that feels personal and alive."
+        }
+      ]
+    },
+    "features": [
+      {
+        "title": "Texting age",
+        "description": "Do you text like a 19-year-old or like your dad? Worked out from your emoji, punctuation and message length. Just for fun."
+      },
+      {
+        "title": "A role for everyone",
+        "description": "The Night Owl, the Ghost, the Rapid-Fire Texter: everyone in the chat gets the title they earned."
+      },
+      {
+        "title": "Guess before you see",
+        "description": "Who texts more? Who replies faster? Guess first, then see the numbers, and send it to your chat partner to see if they know."
+      },
+      {
+        "title": "Records of the year",
+        "description": "Your longest streak, your longest silence and the one day the chat never stopped."
+      },
+      {
+        "title": "Your chat clock",
+        "description": "Night owls or early birds: see the hour your chat peaks and how much is sent after midnight."
+      },
+      {
+        "title": "Words and emoji",
+        "description": "The emoji podium and the words each of you couldn't stop saying."
+      }
+    ],
+    "ai": {
+      "eyebrow": "Bringing AI magic to Wrapped",
+      "title": "Future AI insights for your chats",
+      "description": "We are prototyping NotebookLM-style prompting to map chat personalities, communication patterns, and conflict cues securely on-device. These planned tools stay private until you opt in, and no raw text leaves your browser.",
+      "status": "Planned beta · join the English waitlist soon",
+      "cards": [
+        {
+          "title": "AI Persona Map",
+          "description": "Draft personality archetypes for every participant, revealing how tone, pacing, and emoji habits ebb and flow through the year."
+        },
+        {
+          "title": "Relationship Insight Coach",
+          "description": "Identify celebration moments, friction points, and mutual appreciation gaps so you can nudge healthier communication habits."
+        },
+        {
+          "title": "Conflict Resolution Prompts",
+          "description": "Get context-aware prompts that summarize disagreements, surface shared ground, and suggest follow-up messages without exposing raw chat logs."
+        }
+      ]
+    },
+    "share": {
+      "eyebrow": "Wrapped everywhere",
+      "title": "Share your results privately",
+      "description": "Post your Wrapped visuals to your chat partner via a secret link. Data is end-to-end encrypted.",
+      "cards": [
+        {
+          "title": "End-to-end encrypted share link",
+          "description": "Let your chat partners join the fun by sending them a link to your WhatsAnalyze Wrapped!"
+        },
+        {
+          "title": "A card for your status",
+          "description": "Save your Wrapped as an image sized for WhatsApp status and Instagram stories. You decide whether names are on it."
+        }
+      ]
+    },
+    "globalTouchpoints": {
+      "eyebrow": "Wrapped here, there, everywhere",
+      "title": "Built for friends, fans, and campuses",
+      "cards": [
+        {
+          "title": "Creators & teams",
+          "description": "Influencers, podcasters, and student clubs use WhatsAnalyze to drop personalized Wrapped posts that spotlight their most loyal supporters."
+        },
+        {
+          "title": "Campus collaborations",
+          "description": "Bring Wrapped to dorm lobbies or hackathons. Rotate spotlight screens that show anonymized stats while keeping raw data on a local kiosk."
+        },
+        {
+          "title": "Open-source & community projects",
+          "description": "WhatsAnalyze is fully open-source and privacy-first. Anyone can fork it, extend it, or design new visual templates—whether for personal use, campus projects, or creative experiments—all without ever sending data to a server."
+        },
+        {
+          "title": "Chat Magic",
+          "description": "Message Evolution story magic: generate a curated queue of chat insights, funny details or eventful moments that mirror each chat phase, with every card linking back to the exact moment in your exported data."
+        }
+      ]
+    },
+    "explanations": [
+      {
+        "title": "Message Insights",
+        "description": "Analyze your messaging frequency, peak times, and communication patterns"
+      },
+      {
+        "title": "Encrypted Sharing",
+        "description": "Your data is encrypted end-to-end. Share your wrapped results without privacy concerns"
+      },
+      {
+        "title": "Share cards",
+        "description": "Save your Wrapped as an image made for a WhatsApp status or an Instagram story"
+      }
+    ]
+  },
+  "upload": {
+    "dragDrop": "Click to upload or drag and drop your WhatsApp export.",
+    "noServerUpload": "No data is sent to any server. Processing only on your device.",
+    "fileFormats": "TXT or ZIP",
+    "loading": "Loading...",
+    "processingYourData": "Processing your data...",
+    "selectChatFile": "Select your WhatsApp chat file",
+    "paywall": {
+      "title": "Your free analysis for today is used up",
+      "description": "You get one free Wrapped analysis per day. Come back tomorrow for the next one, or subscribe to analyze as many chats as you like right now.",
+      "secondary": "Maybe later",
+      "reminder": {
+        "title": "Email me when my free analysis is back",
+        "placeholder": "you{'@'}example.com",
+        "cta": "Remind me",
+        "success": "Done! We'll email you tomorrow morning, when your next free analysis is ready.",
+        "error": "That didn't work. Please check the address and try again.",
+        "note": "One email, then we delete your address."
+      }
+    },
+    "sample": "Watch a sample Wrapped",
+    "sampleFailed": "The sample didn't load. Please try again.",
+    "openFailed": "This chat couldn't be opened. Try again, or export it without media.",
+    "wrapping": "Wrapping your year…"
+  },
+  "exportGuide": {
+    "title": "How to export your WhatsApp chat?",
+    "ios": "iOS",
+    "android": "Android",
+    "iosSteps": [
+      "Open WhatsApp and go to the chat you want to export",
+      "Tap on the chat name at the top",
+      "Scroll down and tap \"Export Chat\"",
+      "Choose \"Without Media\" or \"Including Media\"",
+      "Select how you want to share the file (Email, iCloud Drive, etc.)",
+      "Select your file and follow the prompts to export",
+      "Share the exported .txt file with WhatsApp Wrapped"
+    ],
+    "androidSteps": [
+      "Open WhatsApp and long-press on the chat you want to export",
+      "Tap the three-dot menu icon",
+      "Select \"More\" > \"Export Chat\"",
+      "Choose \"Without Media\" or \"Including Media\"",
+      "Select how you want to share the file",
+      "Share the exported .txt file with WhatsApp Wrapped"
+    ],
+    "info": {
+      "title": "Handle large exports on a computer",
+      "description": "WhatsAnalyze processes everything locally in your browser, so huge TXT or ZIP exports can slow down phones. For smoother processing, send the exported file to your computer first and run the analysis there."
+    },
+    "coming_soon": "Android guide coming soon"
+  },
+  "results": {
+    "mostEmojis": "Most Emojis",
+    "mostEmojisInOne": "Most emoji's in one message",
+    "messageCount": "Total Messages",
+    "chatPartners": "Chat Partners",
+    "averageMessageLength": "Average Message Length",
+    "longestStreak": "Longest Streak",
+    "mostActiveTime": "Most Active Time",
+    "leastActiveTime": "Least Active Time",
+    "averageMessagesPerDay": "Average Messages Per Day",
+    "topWords": "Top Words",
+    "topEmojis": "Top Emojis",
+    "wordFrequency": "Word Frequency",
+    "emojiFrequency": "Emoji Frequency",
+    "messageTimeline": "Message Timeline",
+    "activityByDay": "Activity by Day",
+    "activityByHour": "Activity by Hour",
+    "mostActiveWeek": "Most Active Week",
+    "mostActiveMonth": "Most Active Month",
+    "mostActiveYear": "Most Active Year",
+    "firstMessage": "First Message",
+    "lastMessage": "Last Message",
+    "daysActive": "Days Active",
+    "totalWords": "Total Words",
+    "averageWordsPerMessage": "Average Words Per Message",
+    "longestMessage": "Longest Message",
+    "shortestMessage": "Shortest Message",
+    "mostCommonEmoji": "Most Common Emoji",
+    "busiesHour": "Busiest Hour",
+    "quietestHour": "Quietest Hour",
+    "busiesDay": "Busiest Day",
+    "quietestDay": "Quietest Day",
+    "messageFrequency": "Message Frequency",
+    "status": {
+      "loadingSharedStory": "Preparing your shared story...",
+      "decryptError": "We couldn't decrypt this share link. Please make sure it wasn't modified.",
+      "emptyTitle": "No Wrapped yet",
+      "emptyText": "Upload a chat export and we will build your story right here in the browser.",
+      "emptyCta": "Create my Wrapped"
+    },
+    "intro": {
+      "headline": "{year} Wrapped",
+      "firstMessagesTitle": "Your year started with"
+    },
+    "emoji": {
+      "topTitle": "Your most used emojis",
+      "messageTitle": "Message with most emojis",
+      "from": "from",
+      "overTime": {
+        "stackedTitle": "Emoji mix over time"
+      }
+    },
+    "words": {
+      "banner": {
+        "first": "While it is",
+        "second": "not a",
+        "third": "Competition"
+      },
+      "duel": {
+        "messagedLabel": "messaged",
+        "moreWordsThan": "more words than"
+      },
+      "breakdown": {
+        "title": "The Breakdown",
+        "wordsLabel": "words",
+        "messagesLabel": "messages"
+      }
+    },
+    "conversation": {
+      "changeTitle": "You changed. And so has your conversation.",
+      "rhythm": {
+        "title": "Your chat rhythm",
+        "mostActiveMonth": "Most active month",
+        "mostMessages": "Most messages",
+        "maxMessagesPerMonth": "Max messages/month",
+        "messagesInMonth": "messages in {month}",
+        "totalMessagesSince": "{count} messages since <month></month>",
+        "tooltip": "{name}: {value} messages"
+      }
+    },
+    "share": {
+      "title": "Keep the story going",
+      "description": "Send your Wrapped story to a friend with an end-to-end encrypted link or jump back to analyze a new chat.",
+      "preparing": "Preparing secure link...",
+      "buttons": {
+        "shareNative": "Share with friends",
+        "shareCopy": "Copy secure link",
+        "analyzeAnother": "Analyze another chat"
+      },
+      "messages": {
+        "nativeShare": "Share sheet opened on your device.",
+        "linkCopied": "Secure link copied to your clipboard.",
+        "unableToPrepare": "Unable to prepare the share link. Please try again."
+      },
+      "nativeShareTitle": "WhatsAnalyze Wrapped",
+      "nativeShareText": "Open our encrypted WhatsApp Wrapped story."
+    },
+    "story": {
+      "hint": "Tap to continue · hold to pause",
+      "sampleBadge": "Sample chat",
+      "cover": {
+        "group": "{count} people, one chat",
+        "kicker": "Your year in messages"
+      },
+      "total": {
+        "eyebrow": "This year you sent",
+        "unit": "messages",
+        "perDay": "{count} a day",
+        "daysTalked": "{count} days talked",
+        "words": "{count} words",
+        "pages": "Printed, that's a book of {count} pages."
+      },
+      "guess": {
+        "eyebrow": "Guess first",
+        "skip": "Tap your guess, or the right edge to skip",
+        "right": "Nailed it 🎯",
+        "wrong": "Not quite 👀",
+        "yours": "your guess",
+        "talker": {
+          "question": "Who sent the most messages?",
+          "verdict": "{name} sent {percent}% of all messages."
+        },
+        "emoji": {
+          "question": "Which emoji ruled this chat?",
+          "verdict": "{emoji} was sent {count} times."
+        },
+        "replier": {
+          "question": "Who replies faster?",
+          "verdict": "{name} usually takes {time} to answer.",
+          "starter": "{name} starts {percent}% of the conversations."
+        },
+        "funny": {
+          "question": "Who's funnier?",
+          "verdict": "{name} made {other} laugh {count} times.",
+          "verdictGroup": "{name} got the most laughs: {count}."
+        }
+      },
+      "time": {
+        "underMinute": "under a minute",
+        "minutes": "{count} min",
+        "hours": "{count} h",
+        "days": "{count} days",
+        "hm": "{h} h {m} min"
+      },
+      "clock": {
+        "eyebrow": "Your chat clock",
+        "peak": "Peak hour: {hour}",
+        "afterMidnight": "{percent}% sent between midnight and 5 AM",
+        "types": {
+          "nightOwls": "Certified night owls 🦉",
+          "earlyBirds": "Early birds 🐦",
+          "lunchBreakers": "Lunch-break texters 🥪",
+          "eveningCrew": "The evening crew 🌆",
+          "officeHours": "Strictly office hours 💼"
+        },
+        "latest": "Latest night: {time}, {date} ({name})"
+      },
+      "podium": {
+        "eyebrow": "The emoji podium"
+      },
+      "age": {
+        "eyebrow": "Texting age",
+        "title": "You text like you're…",
+        "older": "{name} is the grown-up in this chat.",
+        "same": "Same generation, basically.",
+        "note": "Worked out from emoji, punctuation and message length. Just for fun.",
+        "reasons": {
+          "emojiOld": "still loyal to {emoji}",
+          "emojiYoung": "fluent in {emoji}",
+          "longMessages": "writes paragraphs",
+          "shortMessages": "short and sharp",
+          "fullStops": "ends on a full stop.",
+          "noFullStops": "never a full stop",
+          "capitals": "minds the capitals",
+          "lowercase": "all lowercase",
+          "ellipsis": "types… like… this…",
+          "stretched": "heyyyy",
+          "slang": "ngl, fr",
+          "emojiRuns": "😂😂😂"
+        }
+      },
+      "records": {
+        "eyebrow": "Records of the year",
+        "streak": {
+          "label": "Longest streak",
+          "value": "{count} days in a row",
+          "range": "{from} – {to}"
+        },
+        "silence": {
+          "label": "Longest silence",
+          "days": "{count} day | {count} days",
+          "hours": "{count} hours",
+          "note": "What happened after {date}? 👀"
+        },
+        "busiest": {
+          "label": "Busiest day",
+          "value": "{count} messages"
+        },
+        "marathon": {
+          "label": "Longest conversation",
+          "note": "{count} messages on {date}, never a break over 20 min"
+        }
+      },
+      "roles": {
+        "eyebrow": "Who's who",
+        "title": "Every chat has its roles",
+        "list": {
+          "nightOwl": {
+            "title": "The Night Owl",
+            "line": "{value}% of messages sent after 11 PM. Sleep is optional."
+          },
+          "earlyBird": {
+            "title": "The Early Bird",
+            "line": "{value}% of messages before 9 AM. Why?"
+          },
+          "novelist": {
+            "title": "The Novelist",
+            "line": "{value} words per message. Chapters, not texts."
+          },
+          "minimalist": {
+            "title": "The One-Word Wonder",
+            "line": "{value} words per message. Says it all. Barely."
+          },
+          "speedster": {
+            "title": "The Speed Replier",
+            "line": "Answers in {value}. Is that phone glued on?"
+          },
+          "ghost": {
+            "title": "The Ghost",
+            "line": "Takes {value} to answer. Eventually."
+          },
+          "starter": {
+            "title": "The Icebreaker",
+            "line": "Starts {value}% of all conversations."
+          },
+          "emojiPoet": {
+            "title": "The Emoji Poet",
+            "line": "{value} emoji per message. Words are optional."
+          },
+          "machineGun": {
+            "title": "The Rapid-Fire Texter",
+            "line": "{value} messages in a row before anyone can answer."
+          },
+          "interrogator": {
+            "title": "The Interrogator",
+            "line": "{value}% of messages are questions."
+          },
+          "comedian": {
+            "title": "The Laugh Track",
+            "line": "Laughs in {value}% of messages."
+          },
+          "paparazzi": {
+            "title": "The Paparazzi",
+            "line": "{value}% photos, videos and voice notes."
+          }
+        }
+      },
+      "words": {
+        "eyebrow": "Signature words",
+        "title": "Words you couldn't stop saying"
+      },
+      "rhythm": {
+        "eyebrow": "Month by month"
+      },
+      "card": {
+        "share": "Share this card",
+        "saved": "Image saved.",
+        "failed": "Couldn't create the image. Please try again.",
+        "footer": "Make yours free at",
+        "messages": "messages",
+        "tiles": {
+          "daysTalked": "Days talked",
+          "topEmoji": "Top emoji",
+          "peakHour": "Peak hour",
+          "streak": "Longest streak",
+          "streakValue": "{count} days",
+          "topTexter": "Top texter",
+          "textingAge": "Texting age",
+          "sync": "In sync"
+        }
+      },
+      "finale": {
+        "eyebrow": "That's a wrap",
+        "title": "{year}, wrapped.",
+        "cardAlt": "Your Wrapped card, ready to share",
+        "score": "You guessed {right} of {total}.",
+        "shareImage": "Share my Wrapped",
+        "saveImage": "Save image",
+        "hideNames": "Hide names on the image",
+        "makeYours": "Make your own Wrapped",
+        "sampleNote": "That was a sample chat. Yours is one export away.",
+        "shareText": "Our WhatsApp Wrapped {year} 👀 Make yours:",
+        "linkText": "I wrapped our chat 👀 Can you guess who texts more?",
+        "linkTextGroup": "I wrapped our group chat 👀 Can you guess who texts the most?",
+        "whatsapp": "Send the story on WhatsApp",
+        "copyLink": "Copy link",
+        "uploadFailed": "The story didn't upload, so the link won't open yet.",
+        "retry": "Try again",
+        "uploaded": "Done. The link works now."
+      },
+      "funniest": {
+        "eyebrow": "The biggest laugh",
+        "title": "The message that broke the chat",
+        "note": "Laughed at hardest this year. You had to be there."
+      },
+      "chemistry": {
+        "eyebrow": "Chat chemistry",
+        "title": "{names} are",
+        "unit": "in sync",
+        "bands": {
+          "one": "Basically one brain",
+          "strong": "A strong signal",
+          "good": "Good vibes, a little lag",
+          "opposites": "Opposites attract"
+        },
+        "parts": {
+          "balance": "Who writes",
+          "starts": "Who starts",
+          "presence": "Showing up",
+          "reply": "Reply speed",
+          "laughs": "Laughing together"
+        },
+        "note": "From who writes, who starts, reply times, laughs and days talked. Just for fun."
+      },
+      "soft": {
+        "eyebrow": "Said it with feeling",
+        "title": "The soft side",
+        "kinds": {
+          "love": "I love you",
+          "miss": "I miss you",
+          "sorry": "Sorry",
+          "night": "Good night",
+          "morning": "Good morning"
+        }
+      },
+      "left": {
+        "eyebrow": "Left on read",
+        "title": "Waiting for an answer",
+        "burst": {
+          "label": "Double-text record",
+          "value": "{count} messages in a row",
+          "note": "{name} on {date}, before anyone answered"
+        },
+        "waited": {
+          "label": "The question that waited longest",
+          "note": "{name} waited {time} for {other} to answer"
+        }
+      },
+      "stuff": {
+        "eyebrow": "Everything else",
+        "title": "What you sent besides words",
+        "kinds": {
+          "photo": "photos",
+          "voice": "voice notes",
+          "video": "videos",
+          "sticker": "stickers",
+          "gif": "GIFs",
+          "links": "links",
+          "document": "files",
+          "contact": "contacts",
+          "other": "photos & media"
+        },
+        "deleted": "{count} deleted message | {count} deleted messages",
+        "deletedBy": "{name} deleted {count} of them.",
+        "deletedAll": "What were you hiding? 👀",
+        "edited": "{count} edited message | {count} edited messages",
+        "deletedOne": "{name} deleted it.",
+        "deletedAllBy": "All of them by {name}."
+      }
+    }
+  },
+  "wrappedAbout": "About Us",
+  "wrappedAboutPoints": "<p>We are a group of friends with a shared passion for technology and curiosity about human communication. After years of intense WhatsApp usage, we wanted to understand how our conversations and relationships changed over time.</p><p>As computer scientists we wanted more than raw statistics—we wanted a tool that unites privacy and curiosity. That idea became WhatsAnalyze: a fully local, privacy-first solution that delivers meaningful insights without sharing personal information.</p><p>A tool by users, for users—transparent, secure, and crafted with care.</p>",
+  "wrappedSeo": {
+    "title": "WhatsApp Wrapped {year} - Your Year in Review",
+    "description": "Your WhatsApp Wrapped {year}, free: who texts more, your texting age, chat roles, streaks and top emoji as a story with share cards. Runs in your browser.",
+    "resultsTitle": "Your WhatsApp Wrapped Story",
+    "resultsDescription": "View your personalized WhatsApp Wrapped year in review story."
+  }
+}

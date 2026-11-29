@@ -19,3 +19,9 @@ xcuserdata/
 .DS_Store
 ShareExtension/Info.plist
 *.entitlements
+
+# Web embed: dependencies and build output (built by CI, see WebEmbed/)
+WebEmbed/node_modules/
+WebEmbed/static/
+App/Resources/WebEmbed/
+WebEmbed/smoke-*.pdf

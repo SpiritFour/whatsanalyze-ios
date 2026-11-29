@@ -2,26 +2,27 @@ import ChatKit
 import PDFKit
 import SwiftUI
 
-/// The WhatsApp-to-PDF tool (`components/tools/ChatPdfTool.vue`): pick a look,
-/// whose messages go on the right, and make the PDF. Free: the first 100
-/// messages in the free looks. Pro or a purchase for this chat: everything.
+/// The WhatsApp-to-PDF tool. The choices are native; the PDF is made by the
+/// web app's own code (`WebEmbed`), so it is the same document
+/// whatsanalyze.com prints. Free: the first 100 messages in the free looks.
+/// Pro or a purchase for this chat: everything.
 struct PDFToolView: View {
-    let chat: Chat
-    let analysis: ChatAnalysis
+    let loaded: ChatLibrary.LoadedChat
 
     @Environment(Store.self) private var store
     @State private var options = ChatPDFOptions()
     @State private var pdfURL: URL?
-    @State private var isRendering = false
+    @State private var progress: Int?
     @State private var showingPaywall = false
     @State private var errorMessage: String?
 
-    private var fingerprint: String? { chat.fingerprint }
+    private var fingerprint: String? { loaded.chat.fingerprint }
     private var fullAccess: Bool { store.access.allows(.fullPDF(chatFingerprint: fingerprint)) }
+    private var proLocked: Bool { options.isPremiumDesign && !fullAccess }
 
     var body: some View {
         Form {
-            Section("Design") {
+            Section("Look") {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
                         ForEach(ChatPDFStyle.all) { style in
@@ -31,51 +32,73 @@ struct PDFToolView: View {
                     }
                     .padding(.vertical, 4)
                 }
-                if options.isPremiumDesign && !fullAccess {
-                    Label("Pro design — the free PDF uses iPhone light", systemImage: "sparkles")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                Picker("Text size", selection: $options.textSize) {
+                    Text("Small").tag(ChatPDFOptions.TextSize.s)
+                    Text("Medium").tag(ChatPDFOptions.TextSize.m)
+                    Text("Large").tag(ChatPDFOptions.TextSize.l)
                 }
-            }
-
-            Section("Layout") {
-                Picker("My messages", selection: $options.me) {
-                    Text("Automatic").tag(String?.none)
-                    ForEach(chat.participants, id: \.self) { name in
-                        Text(name).tag(String?.some(name))
-                    }
-                }
-                Toggle("Show times", isOn: $options.showTimes)
-                Toggle("Hide WhatsApp notices", isOn: $options.hideSystem)
+                .pickerStyle(.segmented)
                 Picker("Paper", selection: $options.paper) {
                     Text("A4").tag(ChatPDFOptions.Paper.a4)
                     Text("Letter").tag(ChatPDFOptions.Paper.letter)
                     Text("A5").tag(ChatPDFOptions.Paper.a5)
                 }
-                VStack(alignment: .leading) {
-                    Text("Text size \(Int(options.textSize)) pt")
-                    Slider(value: $options.textSize, in: 8...16, step: 1)
+            }
+
+            Section {
+                Picker(selection: $options.font) {
+                    Text("Default").tag(ChatPDFOptions.Font.default)
+                    Text("Serif").tag(ChatPDFOptions.Font.serif)
+                    Text("Rounded").tag(ChatPDFOptions.Font.rounded)
+                    Text("Typewriter").tag(ChatPDFOptions.Font.typewriter)
+                } label: {
+                    ProLabel("Font")
                 }
+                Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month") }
+                TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
+                TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
+            } header: {
+                Text("Design")
+            } footer: {
+                if proLocked {
+                    Text("Pro choices show in your PDF with Pro or after unlocking this chat. The free PDF uses the free looks.")
+                }
+            }
+
+            Section("Content") {
+                Picker("My messages (right side)", selection: $options.me) {
+                    Text("Automatic").tag(String?.none)
+                    ForEach(loaded.chat.participants, id: \.self) { name in
+                        Text(name).tag(String?.some(name))
+                    }
+                }
+                Toggle("Times", isOn: $options.showTimes)
+                Toggle("Names on every message", isOn: $options.showNames)
+                Toggle("Hide WhatsApp notices", isOn: $options.hideSystem)
+                Toggle("Analysis pages after the cover", isOn: $options.analysis)
             }
 
             Section {
                 Button {
                     Task { await render() }
                 } label: {
-                    if isRendering {
-                        ProgressView().frame(maxWidth: .infinity)
+                    if let progress {
+                        HStack {
+                            ProgressView(value: Double(progress), total: 100)
+                            Text("\(progress)%").monospacedDigit().foregroundStyle(.secondary)
+                        }
                     } else {
                         Label(fullAccess ? "Create PDF" : "Create free PDF (first \(ChatPDFOptions.sampleCount) messages)", systemImage: "doc.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
                 }
-                .disabled(isRendering)
+                .disabled(progress != nil)
 
                 if !fullAccess {
-                    Button("Unlock the full PDF", systemImage: "lock.open") { showingPaywall = true }
+                    Button("Unlock the whole chat", systemImage: "lock.open") { showingPaywall = true }
                 }
             } footer: {
-                Text("\(analysis.totalMessages) messages. The PDF is made on this iPhone; the chat never leaves it.")
+                Text("\(loaded.analysis.totalMessages) messages. The PDF is made on this iPhone; the chat never leaves it.")
             }
         }
         .navigationTitle("Chat to PDF")
@@ -87,23 +110,55 @@ struct PDFToolView: View {
                 PaywallView(chatFingerprint: fingerprint, reason: "Get the whole chat as a PDF, in every design")
             }
         }
-        .alert("Couldn't create the PDF", isPresented: .constant(errorMessage != nil)) {
-            Button("OK") { errorMessage = nil }
+        .alert("Couldn't create the PDF", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
+            Button("OK", role: .cancel) {}
         } message: {
             Text(errorMessage ?? "")
         }
     }
 
     private func render() async {
-        isRendering = true
-        defer { isRendering = false }
-        // Let the spinner draw before the main actor is busy drawing pages.
-        await Task.yield()
+        progress = 0
+        defer {
+            progress = nil
+            WebEmbed.shared.onProgress = nil
+        }
+        WebEmbed.shared.onProgress = { progress = $0 }
         do {
-            pdfURL = try ChatPDFRenderer(chat: chat, options: options, fullAccess: fullAccess).render()
+            pdfURL = try await WebEmbed.shared.renderPDF(
+                text: loaded.text,
+                title: options.coverTitle.isEmpty ? loaded.saved.title : options.coverTitle,
+                options: options.webOptions,
+                fullAccess: fullAccess
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+/// A label with the PRO chip, as the web marks Pro choices.
+private struct ProLabel: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) { self.title = title }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+            ProChip()
+        }
+    }
+}
+
+private struct ProChip: View {
+    var body: some View {
+        Text("PRO")
+            .font(.caption2.bold())
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(Theme.accent, in: .capsule)
+            .foregroundStyle(.white)
     }
 }
 
@@ -130,16 +185,10 @@ private struct StyleSwatch: View {
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(selected ? Color.brand : Color.secondary.opacity(0.3), lineWidth: selected ? 3 : 1)
+                            .strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.3), lineWidth: selected ? 3 : 1)
                     }
                 if style.isPro {
-                    Text("PRO")
-                        .font(.caption2.bold())
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.brand, in: .capsule)
-                        .foregroundStyle(.white)
-                        .offset(x: 6, y: -6)
+                    ProChip().offset(x: 6, y: -6)
                 }
             }
             Text(style.id.rawValue.replacingOccurrences(of: "-", with: " ").capitalized)

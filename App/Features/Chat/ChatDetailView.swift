@@ -19,7 +19,7 @@ struct ChatDetailView: View {
                 if let loaded {
                     ToolbarItem(placement: .bottomBar) {
                         NavigationLink {
-                            PDFToolView(chat: loaded.chat, analysis: loaded.analysis)
+                            PDFToolView(loaded: loaded)
                         } label: {
                             Label("PDF", systemImage: "doc.richtext")
                                 .labelStyle(.titleAndIcon)

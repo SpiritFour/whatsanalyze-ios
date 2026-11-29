@@ -10,6 +10,8 @@ final class ChatLibrary {
     /// A chat opened from the library, with everything computed from it.
     struct LoadedChat: Sendable {
         let saved: SavedChat
+        /// The export as WhatsApp wrote it, for the web code (PDF).
+        let text: String
         let chat: Chat
         let analysis: ChatAnalysis
         let highlights: Highlights?
@@ -103,8 +105,9 @@ final class ChatLibrary {
         guard let saved = chat(id: id) else { throw ChatArchive.Failure.unreadableText }
         let store = store
         let result = try await Task.detached(priority: .userInitiated) {
-            let chat = try store.chat(saved)
-            return LoadedChat(saved: saved, chat: chat, analysis: ChatAnalysis(chat: chat), highlights: Highlights.compute(chat: chat))
+            let text = try store.text(saved)
+            let chat = Chat.parse(text, title: saved.title)
+            return LoadedChat(saved: saved, text: text, chat: chat, analysis: ChatAnalysis(chat: chat), highlights: Highlights.compute(chat: chat))
         }.value
         loaded[id] = result
         return result
