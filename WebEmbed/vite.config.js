@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
+import { readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
@@ -8,6 +9,21 @@ import Components from "unplugin-vue-components/vite";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const web = resolve(here, "web");
 const shims = resolve(here, "src/shims");
+
+/** Nuxt's component names for web/components, as scripts/closure.mjs finds them. */
+const nuxtComponents = new Map();
+(function index(dir, prefix) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const pascal = entry.name.replace(/\.vue$/, "").split(/[-_]/).map((p) => p[0].toUpperCase() + p.slice(1)).join("");
+    if (entry.isDirectory()) index(join(dir, entry.name), [...prefix, pascal]);
+    else if (entry.name.endsWith(".vue")) {
+      // Nuxt drops a file-name prefix that repeats the folder name.
+      const last = prefix[prefix.length - 1];
+      const parts = last && pascal.startsWith(last) ? [...prefix.slice(0, -1), pascal] : [...prefix, pascal];
+      nuxtComponents.set(parts.join(""), join(dir, entry.name));
+    }
+  }
+})(resolve(web, "components"), []);
 
 /**
  * Builds the pages the iOS app shows in its web view into
@@ -60,21 +76,16 @@ export default defineConfig({
       dts: false,
     }),
     // Components by path, as Nuxt names them: components/wrapped/Stories/
-    // Cover.vue is <WrappedStoriesCover>.
+    // Cover.vue is <WrappedStoriesCover>, components/charts/Card.vue is
+    // <ChartsCard>.
     Components({
-      dirs: [resolve(web, "components/wrapped")],
-      directoryAsNamespace: true,
-      collapseSamePrefixes: true,
-      globalNamespaces: [],
+      dirs: [],
       dts: false,
       resolvers: [
         (name) => (name === "NuxtLink" || name === "ClientOnly" ? { name, from: resolve(shims, "nuxt.ts") } : undefined),
-        // The folder itself is the "Wrapped" prefix on the site.
         (name) => {
-          if (!name.startsWith("Wrapped")) return undefined;
-          const rest = name.slice("Wrapped".length);
-          const path = rest.startsWith("Stories") ? `Stories/${rest.slice("Stories".length)}` : rest;
-          return { name: "default", from: resolve(web, `components/wrapped/${path}.vue`) };
+          const file = nuxtComponents.get(name.replace(/^Lazy(?=[A-Z])/, ""));
+          return file ? { name: "default", from: file } : undefined;
         },
       ],
     }),
@@ -89,6 +100,7 @@ export default defineConfig({
       input: {
         pdf: resolve(here, "pdf.html"),
         wrapped: resolve(here, "wrapped.html"),
+        analytics: resolve(here, "analytics.html"),
       },
     },
   },

@@ -4,5 +4,5 @@ import web from "./web/tailwind.config.mjs";
 
 export default {
   ...web,
-  content: ["./web/components/wrapped/**/*.{js,vue,ts}", "./web/assets/**/*.{css,scss}", "./src/**/*.{vue,ts}"],
+  content: ["./web/components/**/*.{js,vue,ts}", "./web/assets/**/*.{css,scss}", "./src/**/*.{vue,ts}"],
 };

@@ -80,5 +80,29 @@ for (let index = 0; index < Math.min(slides, Number(process.env.SHOTS ?? 0)); in
   await phone.mouse.click(330, 500);
 }
 
+// Analytics: the web's results cards for the same chat, at iPhone size.
+const results = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
+results.on("pageerror", (e) => {
+  console.log("analytics pageerror:", e.message);
+  process.exitCode = 1;
+});
+results.on("console", (m) => m.type() === "error" && console.log("analytics console:", m.text()));
+await results.addInitScript(() => {
+  window.rendered = false;
+  window.webkit = { messageHandlers: { ready: { postMessage() {} }, rendered: { postMessage() { window.rendered = true; } }, share: { postMessage() {} } } };
+});
+await results.goto(`http://127.0.0.1:${port}/analytics.html`);
+await results.waitForFunction(() => window.WhatsAnalyzeAnalytics);
+await results.evaluate((request) => window.WhatsAnalyzeAnalytics.show(request), { text, locale: "en" });
+await results.waitForFunction(() => window.rendered);
+const cards = await results.locator("section").count();
+const charts = await results.locator("canvas").count();
+console.log(`analytics: ${cards} cards, ${charts} canvases`);
+if (cards < 8 || charts < 5) process.exitCode = 1;
+if (process.env.SHOTS) {
+  await results.waitForTimeout(1500);
+  await results.screenshot({ path: join(outDir, "smoke-analytics.png"), fullPage: true });
+}
+
 await browser.close();
 server.close();

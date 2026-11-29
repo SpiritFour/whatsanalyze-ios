@@ -7,12 +7,7 @@
  * Native calls `window.WhatsAnalyzePDF.render(request)` and gets the PDF back
  * as base64. Progress goes to `webkit.messageHandlers.progress` when present.
  */
-import { parseString } from "whatsapp-chat-parser";
-import { createI18n } from "vue-i18n";
-import { markSystemMessages } from "~/utils/systemMessages";
 import { Chat } from "~/utils/transformChatData";
-import { messages } from "~/utils/translations.js";
-import { wrappedMessages } from "~/utils/wrapped/translations.js";
 import { renderChatViewPdf } from "~/utils/pdf/chatPdf";
 import { chatPdfLabels } from "~/utils/pdf/chatLabels";
 import { designForAccess } from "~/utils/pdf/chatDesign";
@@ -20,6 +15,7 @@ import { DEFAULT_CHAT_VIEW_OPTIONS, normalizeChatViewOptions } from "~/utils/pdf
 import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
 import { filterChatMessages } from "~/utils/pdf/chatView";
 import { ONE_TIME_PRICE, formatPrice } from "~/utils/pricing";
+import { createWebI18n, parseChatText, useLocale } from "./common";
 
 export interface RenderRequest {
   /** The export's text (_chat.txt). */
@@ -40,32 +36,7 @@ if ((window as any).webkit?.messageHandlers) {
   (window as any).Worker = undefined;
 }
 
-const i18n = createI18n({
-  legacy: false,
-  locale: "en",
-  fallbackLocale: "en",
-  warnHtmlMessage: false,
-  missingWarn: false,
-  fallbackWarn: false,
-  // As i18n/i18n.config.js merges them on the site.
-  messages: Object.fromEntries(
-    Object.entries(messages).map(([locale, localeMessages]) => [
-      locale,
-      { ...(localeMessages as object), ...((wrappedMessages as any)[locale] || (wrappedMessages as any).en) },
-    ]),
-  ) as any,
-});
-
-/** What composables/useChatTool.ts parseChatText does. */
-async function parseChatText(text: string) {
-  const parsed = (await parseString(text, { parseAttachments: true })) as any[];
-  markSystemMessages(parsed);
-  return parsed.map((message, index) => ({
-    ...message,
-    author: typeof message.author === "string" ? message.author.trim() : message.author,
-    absolute_id: index,
-  }));
-}
+const i18n = createWebI18n();
 
 function progress(percent: number) {
   (window as any).webkit?.messageHandlers?.progress?.postMessage(Math.round(percent));
@@ -81,8 +52,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 async function renderBlob(request: RenderRequest): Promise<Blob> {
-  const locale = (i18n.global.availableLocales as string[]).includes(request.locale) ? request.locale : "en";
-  i18n.global.locale.value = locale as any;
+  const locale = useLocale(i18n, request.locale);
   const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
   const chat = new Chat(await parseChatText(request.text));

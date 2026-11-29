@@ -1,230 +1,138 @@
-import Charts
 import ChatKit
 import SwiftUI
+import WebKit
 
-/// The analyzer's results page (`components/charts/Results.vue`) in Swift
-/// Charts: share of speech, timeline, by hour and weekday, words, emoji and
-/// fun facts per person.
+/// The analysis of a chat: the web app's own results page (WebEmbed,
+/// `analytics.html`, the cards of `components/charts/Results.vue`), so the
+/// charts, highlights and clouds look exactly as on whatsanalyze.com. The
+/// app's navigation and bottom bars stay native around it.
 struct AnalyticsView: View {
-    let analysis: ChatAnalysis
+    let loaded: ChatLibrary.LoadedChat
 
-    private var names: [String] { analysis.people.map(\.name) }
-    private var colors: [Color] {
-        analysis.people.enumerated().map { index, person in
-            Color(hex: person.name == ChatAnalysis.othersName ? ChatPalette.others : ChatPalette.color(for: index))
-        }
-    }
+    @State private var rendered = false
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 16) {
-                totals
-                card("Who writes more") { shareOfSpeech }
-                card("Messages over time") { timeline }
-                card("By hour of day") { hourly }
-                card("By weekday") { weekdays }
-                card("Most used words") { WordList(words: Array(analysis.topWords.prefix(30))) }
-                card("Most used emoji") { WordList(words: Array(analysis.topEmojis.prefix(20)), large: true) }
-                ForEach(Array(analysis.people.enumerated()), id: \.element.id) { index, person in
-                    card(LocalizedStringKey(person.name)) { FunFacts(person: person, color: colors[index]) }
-                }
-            }
-            .padding()
-        }
-        .background(Color(.systemGroupedBackground))
-    }
+        ZStack {
+            Theme.surfaceLight.ignoresSafeArea()
+            AnalyticsWebView(text: loaded.text, onRendered: {
+                withAnimation(.easeOut(duration: 0.2)) { rendered = true }
+            })
+            .ignoresSafeArea(edges: .bottom)
+            .opacity(rendered ? 1 : 0)
 
-    // MARK: Cards
-
-    private var totals: some View {
-        HStack {
-            stat("\(analysis.totalMessages)", "messages")
-            stat("\(analysis.totalWords)", "words")
-            stat("\(analysis.daysActive)", "active days")
-        }
-    }
-
-    private var shareOfSpeech: some View {
-        Chart(analysis.people) { person in
-            SectorMark(angle: .value("Messages", person.messageCount), innerRadius: .ratio(0.6), angularInset: 1.5)
-                .foregroundStyle(by: .value("Person", person.name))
-        }
-        .chartForegroundStyleScale(domain: names, range: colors)
-        .frame(height: 220)
-    }
-
-    private var timeline: some View {
-        Chart(analysis.timeline) { point in
-            LineMark(x: .value("Month", point.month, unit: .month), y: .value("Messages", point.count))
-                .foregroundStyle(by: .value("Person", point.person))
-                .interpolationMethod(.monotone)
-        }
-        .chartForegroundStyleScale(domain: names, range: colors)
-        .frame(height: 220)
-    }
-
-    private var hourly: some View {
-        Chart(Self.points(analysis.people, \.hourly)) { point in
-            BarMark(x: .value("Hour", point.slot), y: .value("Messages", point.count))
-                .foregroundStyle(by: .value("Person", point.person))
-        }
-        .chartXScale(domain: 0...23)
-        .chartForegroundStyleScale(domain: names, range: colors)
-        .frame(height: 200)
-    }
-
-    private var weekdays: some View {
-        let symbols = Calendar.current.shortWeekdaySymbols
-        return Chart(Self.points(analysis.people, \.weekdays)) { point in
-            BarMark(x: .value("Day", symbols[point.slot]), y: .value("Messages", point.count))
-                .foregroundStyle(by: .value("Person", point.person))
-        }
-        .chartForegroundStyleScale(domain: names, range: colors)
-        .frame(height: 200)
-    }
-
-    // MARK: Helpers
-
-    struct SlotPoint: Identifiable {
-        var id: String { "\(person)-\(slot)" }
-        let person: String
-        let slot: Int
-        let count: Int
-    }
-
-    static func points(_ people: [ChatAnalysis.Person], _ series: KeyPath<ChatAnalysis.Person, [Int]>) -> [SlotPoint] {
-        var result: [SlotPoint] = []
-        for person in people {
-            for (slot, count) in person[keyPath: series].enumerated() {
-                result.append(SlotPoint(person: person.name, slot: slot, count: count))
+            if !rendered {
+                ProgressView("Preparing your analysis…")
+                    .tint(Theme.ink)
+                    .foregroundStyle(Theme.inkMuted)
             }
         }
-        return result
-    }
-
-    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
-        VStack {
-            Text(value).font(.title2.bold().monospacedDigit())
-            Text(label).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(.background, in: .rect(cornerRadius: 16))
-    }
-
-    private func card(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.background, in: .rect(cornerRadius: 16))
+        .environment(\.colorScheme, .light)
     }
 }
 
-/// Words or emoji with their counts, biggest first. A word cloud
-/// (`utils/wordCloud.js`) is on the porting plan; this is its readable stand-in.
-private struct WordList: View {
-    let words: [ChatAnalysis.Count]
-    var large = false
+/// The web view showing `analytics.html` for one chat.
+private struct AnalyticsWebView: UIViewRepresentable {
+    let text: String
+    let onRendered: () -> Void
 
-    var body: some View {
-        let maxCount = Double(words.first?.count ?? 1)
-        FlowLayout(spacing: 8) {
-            ForEach(words) { word in
-                HStack(spacing: 4) {
-                    Text(word.value)
-                        .font(large ? .title2 : .system(size: 13 + 9 * Double(word.count) / maxCount, weight: .semibold))
-                    Text("\(word.count)").font(.caption2).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.brand.opacity(0.1), in: .capsule)
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        guard let root = WebEmbed.bundleRoot else { return WKWebView() }
+        let configuration = WebEmbed.configuration(
+            root: root, handler: context.coordinator, messages: ["ready", "rendered", "share"]
+        )
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.isOpaque = false
+        webView.backgroundColor = UIColor(hex: "#f5f5f7")
+        webView.scrollView.backgroundColor = UIColor(hex: "#f5f5f7")
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
+        context.coordinator.webView = webView
+        webView.load(URLRequest(url: URL(string: "\(WebEmbed.scheme)://app/analytics.html")!))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {}
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
+        let parent: AnalyticsWebView
+        weak var webView: WKWebView?
+
+        init(parent: AnalyticsWebView) {
+            self.parent = parent
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            switch message.name {
+            case "ready":
+                Task { await show() }
+            case "rendered":
+                parent.onRendered()
+            case "share":
+                share(message.body)
+            default:
+                break
             }
         }
-    }
-}
 
-private struct FunFacts: View {
-    let person: ChatAnalysis.Person
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            row("Messages", "\(person.messageCount)")
-            row("Words", "\(person.wordCount)")
-            row("Words per message", "\(person.averageWordsPerMessage)")
-            row("Words used only once", "\(person.uniqueWords)")
-            row("Media sent", "\(person.mediaCount)")
-            if !person.topEmojis.isEmpty {
-                row("Favourite emoji", person.topEmojis.joined(separator: " "))
-            }
-            if !person.longestMessage.isEmpty {
-                Text("Longest message").font(.subheadline.bold())
-                Text(person.longestMessage)
-                    .font(.footnote)
-                    .lineLimit(6)
-                    .foregroundStyle(.secondary)
+        private func show() async {
+            let request: [String: Any] = [
+                "text": parent.text,
+                "locale": Locale.current.language.languageCode?.identifier ?? "en",
+            ]
+            do {
+                _ = try await webView?.callAsyncJavaScript(
+                    "return await window.WhatsAnalyzeAnalytics.show(request)",
+                    arguments: ["request": request],
+                    contentWorld: .page
+                )
+            } catch {
+                // Better an empty page than a spinner that never ends.
+                parent.onRendered()
             }
         }
-        .overlay(alignment: .topTrailing) {
-            Circle().fill(color).frame(width: 12, height: 12)
+
+        /// A card's image (made by the web's Share.vue) in the share sheet.
+        private func share(_ body: Any) {
+            guard let body = body as? [String: Any],
+                  let base64 = body["data"] as? String,
+                  let data = Data(base64Encoded: base64),
+                  let webView else { return }
+            let name = (body["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "whatsanalyze.png"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(
+                name.replacingOccurrences(of: "/", with: "-")
+            )
+            guard (try? data.write(to: url, options: .atomic)) != nil else { return }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = webView
+            sheet.popoverPresentationController?.sourceRect = CGRect(
+                x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1
+            )
+            var presenter = webView.window?.rootViewController
+            while let next = presenter?.presentedViewController { presenter = next }
+            presenter?.present(sheet, animated: true)
         }
-    }
 
-    private func row(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            Text(value).bold().monospacedDigit()
+        /// The page never navigates away inside the app; website links open in Safari.
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+            guard let url = navigationAction.request.url else { return .cancel }
+            if url.scheme == WebEmbed.scheme { return .allow }
+            if url.scheme?.hasPrefix("http") == true { await UIApplication.shared.open(url) }
+            return .cancel
         }
-    }
-}
 
-/// Wraps its children onto as many lines as they need.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
-        let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            if let url = navigationAction.request.url, url.scheme?.hasPrefix("http") == true {
+                UIApplication.shared.open(url)
             }
-            y += row.height + spacing
+            return nil
         }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = [Row()]
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].indices.isEmpty, rows[rows.count - 1].width + spacing + size.width > width {
-                rows.append(Row())
-            }
-            var row = rows[rows.count - 1]
-            row.width += (row.indices.isEmpty ? 0 : spacing) + size.width
-            row.height = max(row.height, size.height)
-            row.indices.append(index)
-            rows[rows.count - 1] = row
-        }
-        return rows
     }
 }

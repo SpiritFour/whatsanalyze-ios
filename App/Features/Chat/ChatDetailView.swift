@@ -15,6 +15,10 @@ struct ChatDetailView: View {
         content
             .navigationTitle(library.chat(id: id)?.title ?? "")
             .navigationBarTitleDisplayMode(.inline)
+            // The analysis is the site's light page; the bars match it in
+            // any appearance.
+            .toolbarBackground(Theme.surfaceLight, for: .navigationBar, .bottomBar)
+            .toolbarColorScheme(.light, for: .navigationBar, .bottomBar)
             .toolbar {
                 if let loaded {
                     ToolbarItem(placement: .bottomBar) {
@@ -55,12 +59,14 @@ struct ChatDetailView: View {
 
     @ViewBuilder private var content: some View {
         if let loaded {
-            AnalyticsView(analysis: loaded.analysis)
+            AnalyticsView(loaded: loaded)
         } else if let failure {
             ContentUnavailableView("Couldn't open this chat", systemImage: "exclamationmark.bubble", description: Text(failure))
         } else {
             ProgressView("Analysing…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.surfaceLight)
+                .environment(\.colorScheme, .light)
         }
     }
 }

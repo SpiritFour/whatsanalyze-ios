@@ -1,7 +1,7 @@
 # Web embed
 
-The web app's own code, bundled for the iOS app's web views, so the app's PDF
-and Wrapped story look exactly like whatsanalyze.com's without porting them.
+The web app's own code, bundled for the iOS app's web views, so the app's PDF,
+Wrapped story and analysis look exactly like whatsanalyze.com's without porting them.
 
 - `web/` — **verbatim copies** of files from the whatsanalyze repo, at the
   commit in `WEB_VERSION`. Never edit them here; change the web repo and sync.
@@ -12,6 +12,9 @@ and Wrapped story look exactly like whatsanalyze.com's without porting them.
 - `wrapped.html` — the Wrapped story, shown full screen
   (`App/Features/Wrapped/WrappedView.swift`): the web's `StoryCarousel` and
   slides, fed by the web's own Wrapped parser.
+- `analytics.html` — a chat's analysis (`App/Features/Analytics/AnalyticsView.swift`):
+  the cards of `components/charts/Results.vue`, for the web's own `Chat`.
+  Sharing a card goes to the app's share sheet.
 - `src/shims/` — stand-ins for what only the website has: Nuxt's runtime
   (`useLocalePath`, `NuxtLink`, …), analytics (none in the app) and Firestore
   share links (the app is offline). `vite.config.js` recreates Nuxt's
@@ -36,16 +39,24 @@ bundle before building the app.
 `npm test` needs Playwright (`npm install --no-save playwright`), or set
 `PLAYWRIGHT_PATH` to an installed copy.
 
-## One piece copied by hand
+## Two pieces copied by hand
 
-`src/WrappedApp.vue` holds a copy of the slide list from
-`pages/wrapped/results.vue` (marked in the file). When the web adds, removes
-or reorders slides, copy that block again after syncing.
+- `src/WrappedApp.vue` holds a copy of the slide list from
+  `pages/wrapped/results.vue`. When the web adds, removes or reorders slides,
+  copy that block again after syncing.
+- `src/AnalyticsApp.vue` holds a copy of the cards of
+  `components/charts/Results.vue` (synced into `web/` for comparison). When
+  the web changes them, copy that block again; new components it names must
+  be added to the entries in `scripts/sync-web.sh`.
+
+Both blocks are marked in the files.
 
 ## What differs from the website
 
 - The preview's last page (it sells the PDF on the website, with a price) is
   left out: an iOS app may not point to outside purchases.
 - PDFs are written on the page instead of a Web Worker inside the app.
+- The analysis has no download popup, share link, AI card or chat viewer:
+  the app has its own PDF screen, and the rest needs the website.
 - Wrapped has no share links (they need the website's backend); the slide
   cards' own share/save buttons still work. No site header or footer.

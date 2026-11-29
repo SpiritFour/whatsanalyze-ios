@@ -19,7 +19,13 @@ struct LibraryView: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
             } else {
+                // The site's light section: ink on #f5f5f7, white cards. Light
+                // whatever the phone's appearance, or the system's white text
+                // ends up on the light surface.
                 ChatList()
+                    .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
+                    .toolbarColorScheme(.light, for: .navigationBar)
+                    .environment(\.colorScheme, .light)
             }
         }
         .navigationTitle(library.chats.isEmpty ? "" : "WhatsAnalyze")
@@ -83,6 +89,7 @@ private struct ChatList: View {
                     NavigationLink(value: chat.id) {
                         ChatRow(chat: chat)
                     }
+                    .listRowBackground(Theme.surfaceWhite)
                     .swipeActions {
                         Button("Delete", systemImage: "trash", role: .destructive) { library.delete(chat.id) }
                         Button("Rename", systemImage: "pencil") {
@@ -101,10 +108,12 @@ private struct ChatList: View {
                 }
             } footer: {
                 Label("Chats are stored only on this iPhone.", systemImage: "lock.fill")
+                    .foregroundStyle(Theme.inkFaint)
             }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.surfaceLight.ignoresSafeArea())
+        .foregroundStyle(Theme.ink)
         .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newTitle)
             Button("Save") {
@@ -124,15 +133,16 @@ private struct ChatRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(chat.title)
                     .font(.headline)
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Text(summary)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkMuted)
                     .lineLimit(1)
                 if let range {
                     Text(range)
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Theme.inkFaint)
                 }
             }
         }
