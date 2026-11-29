@@ -99,17 +99,29 @@ def main() -> int:
     except urllib.error.HTTPError as error:
         print(f"::warning::Could not read bundle ids ({error.code}).")
 
-    # Automatic signing makes a development profile while archiving, and
-    # Apple only issues one for a team with at least one registered device.
-    try:
-        devices = get("/v1/devices?filter[status]=ENABLED&limit=1", jwt)
-        if not devices.get("data"):
-            print("::warning::No devices are registered in this team. Archiving with automatic signing needs one: "
-                  "register an iPhone under Certificates, Identifiers & Profiles → Devices.")
-        else:
-            print("At least one device is registered.")
-    except urllib.error.HTTPError as error:
-        print(f"::warning::Could not read devices ({error.code}).")
+    # The share extension and the app share an App Group. API keys cannot
+    # create or assign App Groups, so that is a one-time step in the portal;
+    # without it the export fails with "Authentication failed".
+    problems = []
+    for identifier in (bundle_id, f"{bundle_id}.share"):
+        try:
+            found = get(f"/v1/bundleIds?filter[identifier]={urllib.parse.quote(identifier)}&include=bundleIdCapabilities&limit=5", jwt)
+        except urllib.error.HTTPError as error:
+            print(f"::warning::Could not read {identifier} ({error.code}).")
+            continue
+        match = [item for item in found.get("data", []) if item["attributes"]["identifier"] == identifier]
+        if not match:
+            problems.append(f"register the identifier {identifier}")
+            continue
+        capability_ids = {ref["id"] for ref in match[0].get("relationships", {}).get("bundleIdCapabilities", {}).get("data", [])}
+        types = {item["attributes"].get("capabilityType") for item in found.get("included", []) if item["id"] in capability_ids}
+        if "APP_GROUPS" not in types:
+            problems.append(f"enable App Groups on {identifier} and select group.{bundle_id}")
+    if problems:
+        print("::error::One-time setup missing at developer.apple.com → Certificates, Identifiers & Profiles: "
+              f"create the App Group group.{bundle_id} (Identifiers → App Groups), then " + "; ".join(problems) + ".")
+        return 1
+    print(f"App Group capability enabled on {bundle_id} and {bundle_id}.share.")
 
     # Only Admin keys may read the team's users; cloud signing at export needs
     # an Admin key too ("No Accounts with App Store Connect Access" otherwise).

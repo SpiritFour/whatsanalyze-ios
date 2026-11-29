@@ -168,12 +168,21 @@ jobs:
             2>&1 | tee build-upload.log
           echo "### Uploaded build $BUILD_NUMBER of $APP_BUNDLE_ID to App Store Connect" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Collect distribution logs
+        if: failure()
+        run: |
+          mkdir -p distribution-logs
+          find "${TMPDIR:-/tmp}" /var/folders -name "*.xcdistributionlogs" -maxdepth 6 -type d 2>/dev/null \
+            | xargs -I{} cp -R {} distribution-logs/ 2>/dev/null || true
+
       - name: Keep logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-logs
-          path: build-*.log
+          path: |
+            build-*.log
+            distribution-logs/
           if-no-files-found: ignore
 
       - name: Remove API key
