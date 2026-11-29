@@ -20,5 +20,5 @@ extension Color {
 
 extension ShapeStyle where Self == Color {
     /// The brand teal, `accentColor` on the web.
-    static var brand: Color { Color(hex: "#21a68d") }
+    static var brand: Color { Theme.accent }
 }

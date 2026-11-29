@@ -1,126 +1,127 @@
 import SwiftUI
 
-/// How to get a chat from WhatsApp into the app: the start page before the
-/// first chat, and the help sheet afterwards.
+/// How to get a chat from WhatsApp into the app, styled like the web's
+/// landing hero (`components/landing/LandingHero.vue` + `LandingSteps.vue`):
+/// dark surface, teal eyebrow, big bold headline with an accent line, step
+/// cards with numbered teal dots. It is the whole start page before the first
+/// chat, and the help sheet afterwards.
 struct ExportGuide: View {
     var onChooseFile: () -> Void
     var onSample: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            header
-            steps
-            actions
-            privacy
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                hero
+                steps
+                actions
+                privacy
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 40)
+            .frame(maxWidth: 600, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.surfaceDark.ignoresSafeArea())
+        .foregroundStyle(Theme.inkInvert)
+        .environment(\.colorScheme, .dark)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 22)
-                    .fill(Color.brand.gradient)
-                    .frame(width: 76, height: 76)
-                Image(systemName: "bubble.left.and.text.bubble.right.fill")
-                    .font(.system(size: 34))
-                    .foregroundStyle(.white)
-            }
-            Text("Add your first chat")
-                .font(.largeTitle.bold())
-            Text("Send a chat from WhatsApp to WhatsAnalyze and get its statistics, a PDF of the whole conversation and your Wrapped story.")
-                .font(.body)
-                .foregroundStyle(.secondary)
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("WhatsApp Chat Analyzer")
+                .textCase(.uppercase)
+                .font(.subheadline.weight(.semibold))
+                .kerning(0.6)
+                .foregroundStyle(Theme.accentLight)
+            Text("Your chats,\n\(Text("finally in numbers.").foregroundStyle(Theme.accentLight))")
+                .font(.system(size: 40, weight: .bold))
+                .kerning(-0.8)
+                .lineSpacing(2)
+            Text("Statistics, a PDF of the whole conversation and your Wrapped story — straight from a WhatsApp export.")
+                .font(.title3)
+                .foregroundStyle(Theme.inkInvertMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var steps: some View {
-        VStack(spacing: 0) {
-            GuideStep(number: 1, symbol: "message.fill", title: "Open the chat in WhatsApp",
-                      detail: "Any one-to-one chat or group.")
-            GuideStep(number: 2, symbol: "info.circle.fill", title: "Tap the chat's name at the top",
-                      detail: "This opens the contact or group info.")
-            GuideStep(number: 3, symbol: "square.and.arrow.up.fill", title: "Scroll down and tap **Export Chat**",
-                      detail: "Choose **Without Media** — it's faster, and the analysis doesn't need photos.")
-            GuideStep(number: 4, symbol: "app.badge.checkmark.fill", title: "Pick **WhatsAnalyze** in the share sheet",
-                      detail: "Not in the row of apps? Swipe to the end, tap **More** and switch WhatsAnalyze on.",
-                      isLast: true)
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Add a chat in four taps")
+                .font(.title2.bold())
+            GuideStep(number: 1, title: "Open the chat in WhatsApp",
+                      text: "Any one-to-one chat or group.")
+            GuideStep(number: 2, title: "Tap the chat's name at the top",
+                      text: "This opens the contact or group info.")
+            GuideStep(number: 3, title: "Scroll down, tap Export Chat",
+                      text: "Choose Without Media — it's faster, and the analysis doesn't need photos.")
+            GuideStep(number: 4, title: "Pick WhatsAnalyze",
+                      text: "Not in the row of apps? Swipe to the end, tap More and switch WhatsAnalyze on.")
         }
-        .padding()
-        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
     }
 
     private var actions: some View {
         VStack(spacing: 12) {
             Button(action: onChooseFile) {
                 Label("Choose an exported file", systemImage: "folder")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(AccentPillButtonStyle())
 
             Button(action: onSample) {
                 Label("Try it with a sample chat", systemImage: "sparkles")
-                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(OutlinePillButtonStyle())
 
             Text("Already saved an export to Files? Choose the .zip or .txt file.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.inkInvertFaint)
                 .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
     }
 
     private var privacy: some View {
-        Label {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "lock.shield.fill")
+                .font(.title3)
+                .foregroundStyle(Theme.accentLight)
             Text("Your chats never leave this iPhone. Everything is analysed on the device — nothing is uploaded.")
-        } icon: {
-            Image(systemName: "lock.shield.fill").foregroundStyle(.brand)
+                .font(.footnote)
+                .foregroundStyle(Theme.inkInvertMuted)
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surfaceDarkRaised, in: .rect(cornerRadius: Theme.radiusLarge))
     }
 }
 
+/// One card of `LandingSteps.vue`: a numbered teal dot, a bold title, the text.
 private struct GuideStep: View {
     let number: Int
-    let symbol: String
     let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    var isLast = false
+    let text: LocalizedStringKey
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            VStack(spacing: 0) {
-                ZStack {
-                    Circle().fill(Color.brand.opacity(0.15))
-                    Image(systemName: symbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.brand)
-                }
-                .frame(width: 38, height: 38)
-                if !isLast {
-                    Rectangle()
-                        .fill(Color.brand.opacity(0.25))
-                        .frame(width: 2)
-                        .frame(maxHeight: .infinity)
-                }
-            }
+            Text("\(number)")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(Theme.accent, in: .circle)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Step \(number)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.brand)
-                Text(title).font(.headline)
-                Text(detail)
+                Text(title)
+                    .font(.headline)
+                Text(text)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.inkInvertMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, isLast ? 0 : 20)
             Spacer(minLength: 0)
         }
+        .padding(18)
+        .background(Theme.surfaceDarkRaised, in: .rect(cornerRadius: Theme.radiusXL))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusXL).strokeBorder(Theme.borderInvert))
     }
 }

@@ -13,15 +13,16 @@ struct LibraryView: View {
     var body: some View {
         Group {
             if library.chats.isEmpty {
-                ScrollView {
-                    ExportGuide(onChooseFile: { choosingFile = true }, onSample: addSample)
-                        .padding()
-                }
+                // Full screen, edge to edge: the guide paints the dark surface
+                // under the (transparent) navigation bar too.
+                ExportGuide(onChooseFile: { choosingFile = true }, onSample: addSample)
+                    .toolbarBackground(.hidden, for: .navigationBar)
+                    .toolbarColorScheme(.dark, for: .navigationBar)
             } else {
                 ChatList()
             }
         }
-        .navigationTitle("WhatsAnalyze")
+        .navigationTitle(library.chats.isEmpty ? "" : "WhatsAnalyze")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Pro", systemImage: "sparkles") { showingPaywall = true }
@@ -46,13 +47,12 @@ struct LibraryView: View {
         }
         .sheet(isPresented: $showingHelp) {
             NavigationStack {
-                ScrollView {
-                    ExportGuide(
-                        onChooseFile: { showingHelp = false; choosingFile = true },
-                        onSample: { showingHelp = false; addSample() }
-                    )
-                    .padding()
-                }
+                ExportGuide(
+                    onChooseFile: { showingHelp = false; choosingFile = true },
+                    onSample: { showingHelp = false; addSample() }
+                )
+                .toolbarBackground(.hidden, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { showingHelp = false }
@@ -103,6 +103,8 @@ private struct ChatList: View {
                 Label("Chats are stored only on this iPhone.", systemImage: "lock.fill")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.surfaceLight.ignoresSafeArea())
         .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newTitle)
             Button("Save") {

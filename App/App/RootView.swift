@@ -11,6 +11,7 @@ struct RootView: View {
                     ChatDetailView(id: id)
                 }
         }
+        .tint(Theme.accent)
         .overlay {
             if library.isImporting {
                 ProgressView("Adding chat…")
