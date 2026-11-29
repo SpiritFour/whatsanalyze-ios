@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Checks the App Store Connect API key before a TestFlight build.
+
+Signs a JWT with the .p8 key (via the openssl CLI, no pip packages) and asks
+App Store Connect for the app with the given bundle id, so a wrong key, issuer,
+role or a missing app record fails here with a clear message instead of deep in
+xcodebuild.
+
+usage: asc-preflight.py <key.p8> <key id> <issuer id> <bundle id>
+"""
+import base64
+import json
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def der_to_raw(der: bytes) -> bytes:
+    """ECDSA DER signature (SEQUENCE of r, s) to the 64-byte r||s JWT wants."""
+    assert der[0] == 0x30
+    index = 2 if der[1] < 0x80 else 2 + (der[1] & 0x7F)
+    parts = []
+    for _ in range(2):
+        assert der[index] == 0x02
+        length = der[index + 1]
+        value = der[index + 2 : index + 2 + length]
+        parts.append(value.lstrip(b"\x00").rjust(32, b"\x00"))
+        index += 2 + length
+    return b"".join(parts)
+
+
+def token(key_path: str, key_id: str, issuer: str) -> str:
+    header = b64url(json.dumps({"alg": "ES256", "kid": key_id, "typ": "JWT"}).encode())
+    now = int(time.time())
+    payload = b64url(json.dumps({"iss": issuer, "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"}).encode())
+    signing_input = f"{header}.{payload}".encode()
+    der = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-sign", key_path],
+        input=signing_input, capture_output=True, check=True,
+    ).stdout
+    return f"{header}.{payload}.{b64url(der_to_raw(der))}"
+
+
+def get(path: str, jwt: str) -> dict:
+    request = urllib.request.Request(
+        f"https://api.appstoreconnect.apple.com{path}",
+        headers={"Authorization": f"Bearer {jwt}"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def main() -> int:
+    key_path, key_id, issuer, bundle_id = sys.argv[1:5]
+    try:
+        jwt = token(key_path, key_id, issuer)
+    except subprocess.CalledProcessError as error:
+        print(f"::error::The .p8 key could not be read: {error.stderr.decode().strip()}")
+        return 1
+    try:
+        apps = get(f"/v1/apps?filter[bundleId]={urllib.parse.quote(bundle_id)}&fields[apps]=name,bundleId", jwt)
+    except urllib.error.HTTPError as error:
+        body = error.read().decode(errors="replace")
+        hint = {
+            401: "Key ID, issuer ID or .p8 do not belong together (or the key was revoked).",
+            403: "The key's role is too low. Use an Admin key (App Manager cannot create distribution certificates).",
+        }.get(error.code, "")
+        print(f"::error::App Store Connect API answered {error.code}. {hint} {body[:300]}")
+        return 1
+    if not apps.get("data"):
+        print(f"::error::No app with bundle id {bundle_id} in this App Store Connect team. "
+              "Check the bundle id of the app record, or set the APP_BUNDLE_ID variable to it.")
+        return 1
+    app = apps["data"][0]["attributes"]
+    print(f"App Store Connect key OK; app '{app['name']}' ({app['bundleId']}) found.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
