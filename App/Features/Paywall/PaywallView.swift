@@ -14,7 +14,7 @@ struct PaywallView: View {
     var body: some View {
         SubscriptionStoreView(productIDs: ProductID.subscriptions) {
             VStack(spacing: 12) {
-                Image(systemName: "sparkles")
+                Image(systemName: "crown.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(.brand)
                 Text("WhatsAnalyze Pro")

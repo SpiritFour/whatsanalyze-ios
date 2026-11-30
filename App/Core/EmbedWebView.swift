@@ -7,6 +7,10 @@ import WebKit
 /// calls `window.<object>.show(request)`. If the web content process dies (the
 /// system reclaims its memory, a very large chat), the page is loaded and
 /// shown again instead of staying blank.
+///
+/// A page that changes with the app's state (the PDF preview) gets
+/// `window.<object>.update(request)` once shown and whenever `update`'s key
+/// changes.
 struct EmbedWebView: UIViewRepresentable {
     /// The page in the bundled `WebEmbed` folder.
     let page: String
@@ -20,6 +24,8 @@ struct EmbedWebView: UIViewRepresentable {
     var onMessage: @MainActor (_ name: String, _ body: Any, _ webView: WKWebView) -> Void = { _, _, _ in }
     /// `show` threw: better an empty page than a spinner that never ends.
     var onFailure: @MainActor () -> Void = {}
+    /// Sent to `window.<object>.update(request)` whenever `key` changes.
+    var update: (key: AnyHashable, request: [String: Any])?
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
@@ -43,6 +49,7 @@ struct EmbedWebView: UIViewRepresentable {
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.sendUpdate()
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
@@ -53,6 +60,8 @@ struct EmbedWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         var parent: EmbedWebView
         weak var webView: WKWebView?
+        private var isShown = false
+        private var sentKey: AnyHashable?
 
         init(parent: EmbedWebView) {
             self.parent = parent
@@ -74,13 +83,30 @@ struct EmbedWebView: UIViewRepresentable {
                     arguments: ["object": parent.object, "request": parent.request],
                     contentWorld: .page
                 )
+                isShown = true
+                sendUpdate()
             } catch {
                 parent.onFailure()
             }
         }
 
+        /// The latest `update`, once the page is shown, if not sent yet.
+        func sendUpdate() {
+            guard isShown, let webView, let update = parent.update, update.key != sentKey else { return }
+            sentKey = update.key
+            Task {
+                _ = try? await webView.callAsyncJavaScript(
+                    "return await window[object].update(request)",
+                    arguments: ["object": parent.object, "request": update.request],
+                    contentWorld: .page
+                )
+            }
+        }
+
         /// The page posts `ready` again once reloaded, and is shown again.
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            isShown = false
+            sentKey = nil
             webView.reload()
         }
 

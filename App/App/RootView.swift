@@ -12,6 +12,9 @@ struct RootView: View {
                 }
         }
         .tint(Theme.accent)
+        // One look: the site's light pages. Wrapped and the export guide set
+        // their own dark surfaces.
+        .preferredColorScheme(.light)
         .overlay {
             if library.isImporting {
                 ProgressView("Adding chat…")

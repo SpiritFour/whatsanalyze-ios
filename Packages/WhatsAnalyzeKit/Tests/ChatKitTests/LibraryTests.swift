@@ -73,6 +73,26 @@ import Testing
         #expect(Set(store.list().map(\.id)) == ids)
     }
 
+    @Test func lastOpenedFirstAndSearch() throws {
+        let store = ChatLibraryStore(directory: try tempDirectory())
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let older = try store.add(text: text, title: "Mia", now: start)
+        let newer = try store.add(text: "[03/01/2026, 14:00:00] Ann: hi\n[03/01/2026, 14:01:00] Ben: yo", title: "Ann", now: start.addingTimeInterval(60))
+        #expect(store.list().map(\.id) == [newer.id, older.id])
+        try store.markOpened(older.id, now: start.addingTimeInterval(120))
+        #expect(store.list().map(\.id) == [older.id, newer.id])
+        #expect(older.matches("mi") && older.matches("jonas") && older.matches(" "))
+        #expect(!older.matches("ben"))
+    }
+
+    @Test func readsAnIndexWithoutOpenedAt() throws {
+        let directory = try tempDirectory()
+        let json = #"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"Old","addedAt":0,"messageCount":2,"participants":["A","B"]}]"#
+        try Data(json.utf8).write(to: directory.appendingPathComponent("index.json"))
+        let chats = ChatLibraryStore(directory: directory).list()
+        #expect(chats.count == 1 && chats[0].openedAt == nil)
+    }
+
     @Test func titles() {
         #expect(Chat.title(fromFileName: URL(fileURLWithPath: "/x/WhatsApp Chat - Anna Schmidt.zip")) == "Anna Schmidt")
         #expect(Chat.title(fromFileName: URL(fileURLWithPath: "/x/WhatsApp Chat with Team.txt")) == "Team")

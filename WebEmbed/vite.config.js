@@ -164,6 +164,7 @@ export default defineConfig({
         wrapped: resolve(here, "wrapped.html"),
         analytics: resolve(here, "analytics.html"),
         tools: resolve(here, "tools.html"),
+        preview: resolve(here, "preview.html"),
       },
     },
   },

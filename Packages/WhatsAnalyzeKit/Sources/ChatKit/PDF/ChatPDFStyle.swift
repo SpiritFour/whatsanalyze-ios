@@ -48,6 +48,22 @@ public struct ChatPDFStyle: Sendable, Hashable, Identifiable {
 
     public static func style(_ id: ID) -> ChatPDFStyle { all.first { $0.id == id }! }
 
+    /// The look's name as the website shows it (`pdfTool.style.*`).
+    public var displayName: String {
+        switch id {
+        case .iphoneLight: "iPhone light"
+        case .iphoneDark: "iPhone dark"
+        case .androidLight: "Android light"
+        case .androidDark: "Android dark"
+        case .ink: "Ink saver"
+        case .romance: "Romance"
+        case .vintage: "Vintage"
+        case .midnight: "Midnight"
+        case .pastel: "Pastel"
+        case .contrast: "High contrast"
+        }
+    }
+
     init(id: ID, page: String, header: String, headerText: String, bubbleIn: String, bubbleOut: String, text: String, textOut: String? = nil, muted: String, mutedOut: String? = nil, dayBackground: String, dayText: String, systemBackground: String, systemText: String, folio: String, radius: Double, dayRadius: Double, colorNames: Bool, name: String, isPro: Bool = false) {
         self.id = id; self.page = page; self.header = header; self.headerText = headerText
         self.bubbleIn = bubbleIn; self.bubbleOut = bubbleOut; self.text = text; self.textOut = textOut

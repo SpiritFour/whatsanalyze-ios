@@ -122,6 +122,51 @@ if (process.env.SHOTS) {
   await results.screenshot({ path: join(outDir, "smoke-analytics.png"), fullPage: true });
 }
 
+// Analytics in the app's own scroll view: the page reports its height.
+{
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 } });
+  await view.addInitScript(() => {
+    window.rendered = false;
+    window.heights = [];
+    window.webkit = { messageHandlers: { ready: { postMessage() {} }, rendered: { postMessage() { window.rendered = true; } }, share: { postMessage() {} }, height: { postMessage(h) { window.heights.push(h); } } } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/analytics.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeAnalytics);
+  await view.evaluate((request) => window.WhatsAnalyzeAnalytics.show(request), { text, locale: "en" });
+  await view.waitForFunction(() => window.rendered && window.heights.length);
+  await view.waitForTimeout(500);
+  const heights = await view.evaluate(() => window.heights);
+  const last = heights.at(-1);
+  console.log(`analytics height: ${last}px (${heights.length} reports)`);
+  if (!(last > 2000)) process.exitCode = 1;
+  await view.close();
+}
+
+// The PDF tool's live preview.
+{
+  const view = await browser.newPage({ viewport: { width: 361, height: 420 }, deviceScaleFactor: 2 });
+  const problems = [];
+  view.on("pageerror", (e) => problems.push(e.message));
+  await view.addInitScript(() => {
+    window.renders = 0;
+    window.webkit = { messageHandlers: { ready: { postMessage() {} }, rendered: { postMessage() { window.renders++; } } } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/preview.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzePreview);
+  await view.evaluate((r) => window.WhatsAnalyzePreview.show(r), { text, title: "Emma & Leo", locale: "en" });
+  const bubbles = async (options) => {
+    await view.evaluate((r) => window.WhatsAnalyzePreview.update(r), { options, fullAccess: false });
+    await view.waitForTimeout(200);
+    return view.evaluate(() => document.querySelector(".chat-preview")?.shadowRoot?.querySelectorAll(".cv-root *").length ?? 0);
+  };
+  const light = await bubbles({ style: "iphone-light" });
+  const romance = await bubbles({ style: "romance", textSize: "l" });
+  console.log(`preview: ${light} / ${romance} elements${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
+  if (light < 100 || romance < 100 || problems.length) process.exitCode = 1;
+  if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-preview.png") });
+  await view.close();
+}
+
 // Tools: each of the site's tool pages for the same chat, at iPhone size.
 for (const tool of ["message-counter", "word-counter", "chat-heatmap", "inactivity", "losing-interest", "always-texting-first"]) {
   const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });

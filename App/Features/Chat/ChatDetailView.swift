@@ -1,79 +1,184 @@
 import ChatKit
 import SwiftUI
 
-/// A saved chat: its analytics, with the PDF tool, the other tools and
-/// Wrapped one tap away in the bottom bar.
+/// A saved chat: who and how much at the top, what can be made of it
+/// (Wrapped, a PDF, the tools), then its analysis, all in one scroll.
 struct ChatDetailView: View {
     let id: UUID
 
     @Environment(ChatLibrary.self) private var library
+    @Environment(Store.self) private var store
     @State private var loaded: ChatLibrary.LoadedChat?
     @State private var failure: String?
     @State private var showingWrapped = false
 
     var body: some View {
-        content
-            .navigationTitle(library.chat(id: id)?.title ?? "")
-            .navigationBarTitleDisplayMode(.inline)
-            // The analysis is the site's light page; the bars match it in
-            // any appearance.
-            .toolbarBackground(Theme.surfaceLight, for: .navigationBar, .bottomBar)
-            .toolbarColorScheme(.light, for: .navigationBar, .bottomBar)
-            .toolbar {
-                if let loaded {
-                    ToolbarItem(placement: .bottomBar) {
-                        NavigationLink {
-                            PDFToolView(loaded: loaded)
-                        } label: {
-                            Label("PDF", systemImage: "doc.richtext")
-                                .labelStyle(.titleAndIcon)
+        Group {
+            if let failure {
+                ContentUnavailableView("Couldn't open this chat", systemImage: "exclamationmark.bubble", description: Text(failure))
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        if let saved = loaded?.saved ?? library.chat(id: id) {
+                            ChatHeader(chat: saved)
                         }
+                        actions
                     }
-                    ToolbarItem(placement: .bottomBar) {
-                        NavigationLink {
-                            ToolsView(loaded: loaded)
-                        } label: {
-                            Label("Tools", systemImage: "square.grid.2x2")
-                                .labelStyle(.titleAndIcon)
-                        }
-                    }
-                    ToolbarSpacer(.flexible, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) {
-                        Button {
-                            showingWrapped = true
-                        } label: {
-                            Label("Wrapped", systemImage: "sparkles")
-                                .labelStyle(.titleAndIcon)
-                                .fontWeight(.semibold)
-                        }
-                        .buttonStyle(.borderedProminent)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+
+                    if let loaded {
+                        AnalyticsView(loaded: loaded)
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 240)
                     }
                 }
             }
-            .fullScreenCover(isPresented: $showingWrapped) {
-                if let loaded {
-                    WrappedView(loaded: loaded)
-                }
+        }
+        .background(Theme.surfaceLight.ignoresSafeArea())
+        .navigationTitle(library.chat(id: id)?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
+        .fullScreenCover(isPresented: $showingWrapped) {
+            if let loaded {
+                WrappedView(loaded: loaded)
             }
-            .task(id: id) {
-                do {
-                    loaded = try await library.load(id)
-                } catch {
-                    failure = error.localizedDescription
-                }
+        }
+        .task(id: id) {
+            do {
+                loaded = try await library.load(id)
+            } catch {
+                failure = error.localizedDescription
             }
+        }
     }
 
-    @ViewBuilder private var content: some View {
-        if let loaded {
-            AnalyticsView(loaded: loaded)
-        } else if let failure {
-            ContentUnavailableView("Couldn't open this chat", systemImage: "exclamationmark.bubble", description: Text(failure))
-        } else {
-            ProgressView("Opening…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.surfaceLight)
-                .environment(\.colorScheme, .light)
+    private var actions: some View {
+        VStack(spacing: 12) {
+            Button {
+                showingWrapped = true
+            } label: {
+                WrappedCard(note: wrappedNote)
+            }
+            .buttonStyle(.plain)
+            .disabled(loaded == nil)
+
+            HStack(spacing: 12) {
+                NavigationLink {
+                    if let loaded { PDFToolView(loaded: loaded) }
+                } label: {
+                    ActionCard(title: "PDF", text: "Chat book or court transcript", systemImage: "doc.richtext", tint: Color(hex: "#34d399"))
+                }
+                NavigationLink {
+                    if let loaded { ToolsView(loaded: loaded) }
+                } label: {
+                    ActionCard(title: "Tools", text: "Counters, heatmap, who texts first", systemImage: "square.grid.2x2", tint: Color(hex: "#38bdf8"))
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(loaded == nil)
         }
+    }
+
+    /// What watching it costs: nothing with Pro or for a chat already
+    /// unwrapped, otherwise one of the free stories.
+    private var wrappedNote: LocalizedStringKey {
+        let fingerprint = loaded?.saved.fingerprint ?? library.chat(id: id)?.fingerprint
+        let access = store.access
+        if access.isPro { return "Your chat's story, slide by slide" }
+        if let fingerprint, access.wrappedChats.contains(fingerprint) { return "Watch it again — free" }
+        if access.freeWrappedLeft == 0 { return "Pro: your free stories are used" }
+        return "\(access.freeWrappedLeft) of \(Feature.freeWrappedChats) free stories left"
+    }
+}
+
+/// The chat's avatar, people, size and time span.
+private struct ChatHeader: View {
+    let chat: SavedChat
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ChatAvatar(title: chat.title, isGroup: chat.isGroup, size: 52)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(chat.title)
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+                Text(chat.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(2)
+                if let range = chat.dateRange {
+                    Text(range)
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkFaint)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// The big card that plays the Wrapped story, in the story's dark look.
+private struct WrappedCard: View {
+    let note: LocalizedStringKey
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "gift.fill")
+                .font(.title2)
+                .foregroundStyle(Theme.accentLight)
+                .frame(width: 48, height: 48)
+                .background(.white.opacity(0.08), in: .rect(cornerRadius: Theme.radiusMedium))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Play your Wrapped")
+                    .font(.headline)
+                Text(note)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkInvertMuted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "play.circle.fill")
+                .font(.title)
+                .foregroundStyle(Theme.accentLight)
+        }
+        .foregroundStyle(Theme.inkInvert)
+        .padding(16)
+        .background {
+            RoundedRectangle(cornerRadius: Theme.radiusXL)
+                .fill(LinearGradient(colors: [Theme.surfaceDark, Theme.accentDark], startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .contentShape(.rect(cornerRadius: Theme.radiusXL))
+    }
+}
+
+/// A smaller card: PDF, Tools.
+private struct ActionCard: View {
+    let title: LocalizedStringKey
+    let text: LocalizedStringKey
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.headline)
+                .foregroundStyle(tint)
+                .frame(width: 36, height: 36)
+                .background(tint.opacity(0.14), in: .rect(cornerRadius: Theme.radiusSmall))
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
     }
 }

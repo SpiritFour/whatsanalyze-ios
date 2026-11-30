@@ -48,6 +48,24 @@ const i18n = createWebI18n();
 const app = createApp(AnalyticsApp).use(createPinia()).use(i18n);
 app.mount("#app");
 
+/**
+ * When the app asks for `height`, the page does not scroll itself: the app
+ * puts it, as tall as its content, in its own scrolling screen under the
+ * chat's header, and is told each time the content's height changes.
+ */
+let observer: ResizeObserver | null = null;
+function reportHeight() {
+  if (observer || !(window as any).webkit?.messageHandlers?.height) return;
+  document.documentElement.classList.add("app-auto-height");
+  const page = document.querySelector("#app") as HTMLElement;
+  let last = 0;
+  observer = new ResizeObserver(() => {
+    const height = Math.ceil(page.getBoundingClientRect().height);
+    if (height && height !== last) native("height", (last = height));
+  });
+  observer.observe(page);
+}
+
 (window as any).WhatsAnalyzeAnalytics = {
   async show(request: ShowRequest): Promise<boolean> {
     useLocale(i18n, request.locale);
@@ -56,6 +74,7 @@ app.mount("#app");
     chat.value = new Chat(messages);
     await nextTick();
     requestAnimationFrame(() => requestAnimationFrame(() => native("rendered")));
+    reportHeight();
     return true;
   },
 };

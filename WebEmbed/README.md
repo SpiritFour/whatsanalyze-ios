@@ -14,6 +14,11 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
 - `wrapped.html` — the Wrapped story, shown full screen
   (`App/Features/Wrapped/WrappedView.swift`): the web's `StoryCarousel` and
   slides, fed by the web's own Wrapped parser.
+- `preview.html` — the PDF tool's live preview (`components/tools/ChatPreview.vue`
+  with the PDF code's `chatViewHtml`/`chatViewCss`, as `ChatPdfTool.vue`
+  shows it), redrawn on every choice in the app's PDF screen
+  (`App/Features/PDF/PDFToolView.swift`). `src/pdfChat.ts` holds what the PDF
+  and the preview both work out around the PDF code (options, labels).
 - `tools.html` — one of the site's tool pages (`pages/tools/*.vue`: message
   counter, word counter, heatmap, inactivity, losing interest, always texting
   first), verbatim, showing its results for the app's chat
@@ -22,6 +27,8 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   PDF).
 - `analytics.html` — a chat's analysis (`App/Features/Analytics/AnalyticsView.swift`):
   the cards of `components/charts/Results.vue`, for the web's own `Chat`.
+  In the app it sits under the chat's native header in one scroll: the page
+  reports its height (`height`) and is shown that tall.
   Sharing a card goes to the app's share sheet.
 - `src/shims/ToolDropzone.vue`, `landing.ts`, `VIcon.ts` — the tool pages'
   website-only parts: the upload box hands the page the app's chat (parsed

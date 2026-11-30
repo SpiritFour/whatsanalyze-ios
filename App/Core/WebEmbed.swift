@@ -31,8 +31,10 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
-    /// 0–100 while a PDF is made.
+    /// 0–100 while a PDF's pages are made.
     var onProgress: ((Int) -> Void)?
+    /// The step a PDF is on: "charts" (the analysis cards), then "pages".
+    var onPhase: ((String) -> Void)?
 
     private var webView: WKWebView?
     private var isReady = false
@@ -108,7 +110,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         guard let root = Self.bundleRoot else { throw Failure.missingBundle }
         if let webView, isReady { return webView }
         if webView == nil {
-            let configuration = Self.configuration(root: root, handler: self, messages: ["ready", "progress"])
+            let configuration = Self.configuration(root: root, handler: self, messages: ["ready", "progress", "phase"])
             let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 1200), configuration: configuration)
             webView.navigationDelegate = self
             // In a window, but out of sight: a web view outside any window
@@ -159,6 +161,8 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             waiting.forEach { $0.resume(returning: true) }
         case "progress":
             if let percent = message.body as? Int { onProgress?(percent) }
+        case "phase":
+            if let phase = message.body as? String { onPhase?(phase) }
         default:
             break
         }

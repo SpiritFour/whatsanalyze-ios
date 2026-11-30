@@ -20,15 +20,12 @@ import { Chat } from "~/utils/transformChatData";
 import { renderChatViewPdf } from "~/utils/pdf/chatPdf";
 import { renderCourtPdf } from "~/utils/pdf/court";
 import { parseChatFile } from "~/composables/useChatTool";
-import { chatPdfLabels } from "~/utils/pdf/chatLabels";
-import { designForAccess, resolveStyle } from "~/utils/pdf/chatDesign";
-import { DEFAULT_CHAT_VIEW_OPTIONS, normalizeChatViewOptions } from "~/utils/pdf/chatStyles";
+import { resolveStyle } from "~/utils/pdf/chatDesign";
 import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
-import { filterChatMessages } from "~/utils/pdf/chatView";
-import { ONE_TIME_PRICE, formatPrice } from "~/utils/pricing";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
-import { createWebI18n, parseChatText, useLocale } from "./common";
+import { createWebI18n, native, useLocale } from "./common";
+import { filtered, pdfChat, pdfLabels, pdfOptions } from "./pdfChat";
 
 export interface RenderRequest {
   /** The export's text (_chat.txt). */
@@ -158,29 +155,14 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
   const locale = useLocale(i18n, request.locale);
   const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
-  const chat = new Chat(await parseChatText(request.text));
-  const participants = Object.keys(chat.personColorMap || {});
-  // As ChatPdfTool.vue: the most active person on the right, unless chosen.
-  const me =
-    request.options?.me && participants.includes(request.options.me)
-      ? request.options.me
-      : chat.messagesPerPerson?.[0]?.name || participants[0] || "";
-  const requested = normalizeChatViewOptions(
-    { ...DEFAULT_CHAT_VIEW_OPTIONS, ...(request.options ?? {}), me },
-    me,
-  );
-  // As ChatPdfTool.vue: Pro parts only with full access.
-  const options = designForAccess(requested, request.fullAccess);
-  const filtered = filterChatMessages(chat.chatObject, options, participants);
-  const analyticsSource = markRaw(options.hideSystem || options.from || options.to ? new Chat(filtered) : chat);
+  const source = await pdfChat(request.text);
+  const { chat } = source;
+  const options = pdfOptions(source, request.options, request.fullAccess).printable;
+  const messages = filtered(source, options);
+  native("phase", "charts");
+  const analyticsSource = markRaw(options.hideSystem || options.from || options.to ? new Chat(messages) : chat);
   const analytics = await captureAnalytics(analyticsSource, options);
-  const context = {
-    t,
-    locale,
-    link: (path: string) => ({ url: `https://whatsanalyze.com${path}`, text: `whatsanalyze.com${path}` }),
-    price: formatPrice(ONE_TIME_PRICE, locale),
-  };
-  const facts = { participants, title: request.title, messages: filtered };
+  native("phase", "pages");
 
   return renderChatViewPdf({
     chat,
@@ -188,12 +170,7 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
     analytics,
     options,
     title: request.title,
-    labels: (printed: number, total: number) => ({
-      ...chatPdfLabels(context, facts, options, printed, total),
-      // The web's last page of a preview sells the PDF on the website; an iOS
-      // app may not point to outside purchases, so the app leaves it out.
-      outro: null,
-    }),
+    labels: pdfLabels(t, locale, request.title, source, messages, options),
     locale,
     isSample: !request.fullAccess,
     onProgress: progress,

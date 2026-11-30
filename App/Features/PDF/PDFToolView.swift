@@ -1,29 +1,52 @@
 import ChatKit
 import PDFKit
+import StoreKit
 import SwiftUI
 
-/// The WhatsApp-to-PDF tool. The choices are native; the PDF is made by the
-/// web app's own code (`WebEmbed`), so it is the same document
-/// whatsanalyze.com prints. Free: the first 100 messages in the free looks.
-/// Pro or a purchase for this chat: everything.
+/// The chat's PDFs, both made by the web app's own code (`WebEmbed`), so
+/// they are the documents whatsanalyze.com prints:
+/// - the chat book (the WhatsApp-to-PDF tool), with the website's live
+///   preview of the chosen look;
+/// - the court transcript (court evidence, proof of a relationship).
+///
+/// Free: the first 100 messages, in the free looks. Pro or this chat
+/// unlocked (one purchase for both documents): everything.
 struct PDFToolView: View {
+    enum Document: Hashable {
+        case chatBook, court
+    }
+
     let loaded: ChatLibrary.LoadedChat
 
     @Environment(Store.self) private var store
+    @Environment(\.purchase) private var purchase
+    @State private var document: Document
     /// The web's starting options for this chat: names on in groups, the
     /// region's usual paper.
     @State private var options: ChatPDFOptions
+    /// US courts and lawyers file on Letter; the rest of the world on A4.
+    @State private var courtLetter: Bool
     @State private var pdfURL: URL?
-    @State private var progress: Int?
+    @State private var job: Job?
     @State private var showingPaywall = false
+    @State private var buying = false
     @State private var errorMessage: String?
 
-    init(loaded: ChatLibrary.LoadedChat) {
+    /// A PDF being made: its step, and the pages' percentage.
+    struct Job: Equatable {
+        var phase = "start"
+        var percent = 0
+    }
+
+    init(loaded: ChatLibrary.LoadedChat, document: Document = .chatBook) {
         self.loaded = loaded
-        _options = State(initialValue: ChatPDFOptions(
+        _document = State(initialValue: document)
+        let options = ChatPDFOptions(
             participantCount: loaded.saved.participants.count,
             regionCode: Locale.current.region?.identifier
-        ))
+        )
+        _options = State(initialValue: options)
+        _courtLetter = State(initialValue: options.paper == .letter)
     }
 
     private var fingerprint: String? { loaded.saved.fingerprint }
@@ -32,93 +55,32 @@ struct PDFToolView: View {
 
     var body: some View {
         Form {
-            Section("Look") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(ChatPDFStyle.all) { style in
-                            StyleSwatch(style: style, selected: options.style == style.id)
-                                .onTapGesture { options.choose(style.id) }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                Picker("Text size", selection: $options.textSize) {
-                    Text("Small").tag(ChatPDFOptions.TextSize.s)
-                    Text("Medium").tag(ChatPDFOptions.TextSize.m)
-                    Text("Large").tag(ChatPDFOptions.TextSize.l)
+            Section {
+                Picker("Document", selection: $document) {
+                    Text("Chat book").tag(Document.chatBook)
+                    Text("Court transcript").tag(Document.court)
                 }
                 .pickerStyle(.segmented)
-                Picker("Paper", selection: $options.paper) {
-                    Text("A4").tag(ChatPDFOptions.Paper.a4)
-                    Text("Letter").tag(ChatPDFOptions.Paper.letter)
-                    Text("A5").tag(ChatPDFOptions.Paper.a5)
-                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
 
-            Section {
-                Picker(selection: $options.font) {
-                    Text("Default").tag(ChatPDFOptions.Font.default)
-                    Text("Serif").tag(ChatPDFOptions.Font.serif)
-                    Text("Rounded").tag(ChatPDFOptions.Font.rounded)
-                    Text("Typewriter").tag(ChatPDFOptions.Font.typewriter)
-                } label: {
-                    ProLabel("Font")
-                }
-                Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month") }
-                TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
-                TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
-            } header: {
-                Text("Design")
-            } footer: {
-                if proLocked {
-                    Text("Pro choices show in your PDF with Pro or after unlocking this chat. The free PDF uses the free looks.")
-                }
-            }
-
-            Section("Content") {
-                Picker("My messages (right side)", selection: $options.me) {
-                    Text("Automatic").tag(String?.none)
-                    ForEach(loaded.saved.participants, id: \.self) { name in
-                        Text(name).tag(String?.some(name))
-                    }
-                }
-                Toggle("Times", isOn: $options.showTimes)
-                Toggle("Names on every message", isOn: $options.showNames)
-                Toggle("Hide WhatsApp notices", isOn: $options.hideSystem)
-                Toggle("Analysis pages after the cover", isOn: $options.analysis)
-            }
-
-            Section {
-                Button {
-                    Task { await render() }
-                } label: {
-                    if let progress {
-                        HStack {
-                            ProgressView(value: Double(progress), total: 100)
-                            Text("\(progress)%").monospacedDigit().foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Label(fullAccess ? "Create PDF" : "Create free PDF (first \(ChatPDFOptions.sampleCount) messages)", systemImage: "doc.badge.plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .disabled(progress != nil)
-
-                if !fullAccess {
-                    Button("Unlock the whole chat", systemImage: "lock.open") { showingPaywall = true }
-                }
-            } footer: {
-                Text("\(loaded.saved.messageCount) messages. The PDF is made on this iPhone; the chat never leaves it.")
+            switch document {
+            case .chatBook: chatBookSections
+            case .court: courtSections
             }
         }
-        .navigationTitle("Chat to PDF")
+        .safeAreaInset(edge: .bottom) { actionBar }
+        .navigationTitle("PDF")
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $pdfURL) { url in
             PDFPreview(url: url)
         }
         .sheet(isPresented: $showingPaywall) {
             NavigationStack {
-                PaywallView(chatFingerprint: fingerprint, reason: "Get the whole chat as a PDF, in every design")
+                PaywallView(chatFingerprint: fingerprint, reason: "Every PDF of every chat, in every design")
             }
+            .preferredColorScheme(.light)
         }
         .alert("Couldn't create the PDF", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -127,22 +89,223 @@ struct PDFToolView: View {
         }
     }
 
-    private func render() async {
-        progress = 0
-        defer {
-            progress = nil
-            WebEmbed.shared.onProgress = nil
-        }
-        WebEmbed.shared.onProgress = { progress = $0 }
-        do {
-            // The chat's own name: a cover title is a Pro choice, carried in
-            // the options, which the web code drops without full access.
-            pdfURL = try await WebEmbed.shared.renderPDF(
-                text: loaded.text,
-                title: loaded.saved.title,
-                options: options.webOptions,
-                fullAccess: fullAccess
+    // MARK: Chat book
+
+    @ViewBuilder private var chatBookSections: some View {
+        Section {
+            EmbedWebView(
+                page: "preview.html",
+                object: "WhatsAnalyzePreview",
+                request: ["text": loaded.text, "title": loaded.saved.title, "locale": WebEmbed.locale],
+                background: .clear,
+                update: (
+                    key: AnyHashable([AnyHashable(options), AnyHashable(fullAccess)]),
+                    request: ["options": options.webOptions, "fullAccess": fullAccess]
+                )
             )
+            .frame(height: 300)
+            .clipShape(.rect(cornerRadius: Theme.radiusMedium))
+            .listRowInsets(EdgeInsets())
+        } header: {
+            Text("Preview")
+        } footer: {
+            if proLocked {
+                Text("The preview shows your whole design. Pro choices print with Pro or once this chat is unlocked; the free PDF uses a free look.")
+            }
+        }
+
+        Section("Look") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(ChatPDFStyle.all) { style in
+                        Button {
+                            options.choose(style.id)
+                        } label: {
+                            StyleSwatch(style: style, selected: options.style == style.id)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(style.displayName)
+                        .accessibilityAddTraits(options.style == style.id ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 2)
+            }
+            Picker("Text size", selection: $options.textSize) {
+                Text("Small").tag(ChatPDFOptions.TextSize.s)
+                Text("Medium").tag(ChatPDFOptions.TextSize.m)
+                Text("Large").tag(ChatPDFOptions.TextSize.l)
+            }
+            Picker("Paper", selection: $options.paper) {
+                Text("A4").tag(ChatPDFOptions.Paper.a4)
+                Text("US Letter").tag(ChatPDFOptions.Paper.letter)
+                Text("A5").tag(ChatPDFOptions.Paper.a5)
+            }
+        }
+
+        Section("Pro design") {
+            Picker(selection: $options.font) {
+                Text("Standard").tag(ChatPDFOptions.Font.default)
+                Text("Book").tag(ChatPDFOptions.Font.serif)
+                Text("Rounded").tag(ChatPDFOptions.Font.rounded)
+                Text("Typewriter").tag(ChatPDFOptions.Font.typewriter)
+            } label: {
+                ProLabel("Font")
+            }
+            Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month") }
+            TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
+            TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
+        }
+
+        Section("Content") {
+            Picker("My messages (right side)", selection: $options.me) {
+                Text("Automatic").tag(String?.none)
+                ForEach(loaded.saved.participants, id: \.self) { name in
+                    Text(name).tag(String?.some(name))
+                }
+            }
+            Toggle("Times", isOn: $options.showTimes)
+            Toggle("Names on every message", isOn: $options.showNames)
+            Toggle("Hide WhatsApp notices", isOn: $options.hideSystem)
+            Toggle("Analysis pages after the cover", isOn: $options.analysis)
+        }
+    }
+
+    // MARK: Court transcript
+
+    @ViewBuilder private var courtSections: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("A verbatim transcript for a court, a lawyer or an authority — or as proof of a relationship.")
+                Text("Every message with its exact time, who wrote how much, and a SHA-256 fingerprint of the export's chat file, so anyone can check nothing was changed.")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 4)
+        }
+
+        Section {
+            Picker("Paper", selection: $courtLetter) {
+                Text("A4").tag(false)
+                Text("US Letter").tag(true)
+            }
+        } footer: {
+            Text("The free transcript is a preview of the first \(ChatPDFOptions.sampleCount) messages, marked as not for submission. The app keeps only the chat's text, so photos and other media are named but not included or fingerprinted.")
+        }
+    }
+
+    // MARK: Making it
+
+    /// Always in sight: make the PDF; unlock the chat when it isn't.
+    private var actionBar: some View {
+        VStack(spacing: 10) {
+            Button {
+                Task { await render() }
+            } label: {
+                Group {
+                    if let job {
+                        HStack(spacing: 10) {
+                            ProgressView().tint(.white)
+                            Text(jobText(job)).monospacedDigit()
+                        }
+                    } else {
+                        Text(createTitle)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AccentPillButtonStyle())
+            .disabled(job != nil)
+
+            if !fullAccess {
+                HStack(spacing: 16) {
+                    if let product = store.chatPDFProduct {
+                        Button {
+                            Task { await buy(product) }
+                        } label: {
+                            if buying {
+                                ProgressView()
+                            } else {
+                                Text("Unlock this chat · \(product.displayPrice)")
+                            }
+                        }
+                        .disabled(buying)
+                    }
+                    Button("Get Pro") { showingPaywall = true }
+                }
+                .font(.subheadline.weight(.semibold))
+                .tint(Theme.accentDark)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(.bar)
+    }
+
+    private var createTitle: LocalizedStringKey {
+        switch (document, fullAccess) {
+        case (.chatBook, true): "Create PDF"
+        case (.chatBook, false): "Create free PDF · first \(ChatPDFOptions.sampleCount) messages"
+        case (.court, true): "Create transcript"
+        case (.court, false): "Create preview · first \(ChatPDFOptions.sampleCount) messages"
+        }
+    }
+
+    private func jobText(_ job: Job) -> String {
+        switch job.phase {
+        case "charts": String(localized: "Drawing the charts…")
+        case "pages": String(localized: "Making the pages… \(job.percent)%")
+        default: String(localized: "Preparing…")
+        }
+    }
+
+    private func render() async {
+        job = Job()
+        defer {
+            job = nil
+            WebEmbed.shared.onProgress = nil
+            WebEmbed.shared.onPhase = nil
+        }
+        WebEmbed.shared.onPhase = { job?.phase = $0 }
+        WebEmbed.shared.onProgress = { percent in
+            job?.phase = "pages"
+            job?.percent = percent
+        }
+        do {
+            switch document {
+            case .chatBook:
+                // The chat's own name: a cover title is a Pro choice, carried
+                // in the options, which the web code drops without full access.
+                pdfURL = try await WebEmbed.shared.renderPDF(
+                    text: loaded.text,
+                    title: loaded.saved.title,
+                    options: options.webOptions,
+                    fullAccess: fullAccess
+                )
+            case .court:
+                pdfURL = try await WebEmbed.shared.renderCourtPDF(
+                    text: loaded.text,
+                    title: loaded.saved.title,
+                    letter: courtLetter,
+                    fullAccess: fullAccess
+                )
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// The one-time unlock of this chat, bought right here.
+    private func buy(_ product: Product) async {
+        buying = true
+        defer { buying = false }
+        store.willPurchaseChat(fingerprint: fingerprint)
+        do {
+            let result = try await purchase(product, options: Store.purchaseOptions(for: product, chatFingerprint: fingerprint))
+            if case .success(let verification) = result {
+                await store.handle(verification)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -203,8 +366,9 @@ private struct StyleSwatch: View {
                     ProChip().offset(x: 6, y: -6)
                 }
             }
-            Text(style.id.rawValue.replacingOccurrences(of: "-", with: " ").capitalized)
+            Text(style.displayName)
                 .font(.caption)
+                .foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
         }
     }
 }

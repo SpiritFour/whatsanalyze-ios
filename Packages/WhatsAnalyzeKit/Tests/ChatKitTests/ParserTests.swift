@@ -93,6 +93,12 @@ private func components(_ date: Date) -> DateComponents {
         #expect((options.webOptions["cover"] as? [String: Any])?["dedication"] as? String == "For our 5th anniversary")
     }
 
+    @Test func lookNamesAsOnTheWebsite() {
+        #expect(ChatPDFStyle.style(.iphoneLight).displayName == "iPhone light")
+        #expect(ChatPDFStyle.style(.contrast).displayName == "High contrast")
+        #expect(Set(ChatPDFStyle.all.map(\.displayName)).count == ChatPDFStyle.all.count)
+    }
+
     @Test func baseStyleFollowsTheLastFreeLook() {
         var options = ChatPDFOptions()
         options.choose(.androidDark)

@@ -97,16 +97,22 @@ final class ChatLibrary {
         path = [id]
     }
 
-    /// Reads a saved chat's text off the main actor.
+    /// Reads a saved chat's text off the main actor, and notes it as opened
+    /// (the library lists the last opened first).
     func load(_ id: UUID) async throws -> LoadedChat {
         guard let saved = chat(id: id) else { throw ChatArchive.Failure.unreadableText }
-        // A renamed chat is a different entry, so it is read afresh.
-        if let lastLoaded, lastLoaded.saved == saved { return lastLoaded }
         let store = store
-        let text = try await Task.detached(priority: .userInitiated) {
-            try store.text(saved)
-        }.value
-        let result = LoadedChat(saved: saved, text: text)
+        let text: String
+        if let lastLoaded, lastLoaded.saved.id == id {
+            text = lastLoaded.text
+        } else {
+            text = try await Task.detached(priority: .userInitiated) {
+                try store.text(saved)
+            }.value
+        }
+        try? await Task.detached(priority: .utility) { try store.markOpened(id) }.value
+        refresh()
+        let result = LoadedChat(saved: chat(id: id) ?? saved, text: text)
         lastLoaded = result
         return result
     }

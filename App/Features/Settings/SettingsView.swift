@@ -1,0 +1,128 @@
+import ChatKit
+import StoreKit
+import SwiftUI
+
+/// Pro and purchases, help, and about the app.
+struct SettingsView: View {
+    /// Shows the export guide (the library presents it).
+    var onShowGuide: () -> Void
+
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
+    @State private var managingSubscription = false
+    @State private var restoring = false
+    @State private var restoreMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    if store.access.isPro {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("WhatsAnalyze Pro").font(.headline)
+                                Text("Active: every PDF, every design, unlimited Wrapped.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: "crown.fill").foregroundStyle(.brand)
+                        }
+                        Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
+                    } else {
+                        NavigationLink {
+                            PaywallView()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Get WhatsAnalyze Pro").font(.headline)
+                                    Text("Every PDF, every design, unlimited Wrapped.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "crown.fill").foregroundStyle(.brand)
+                            }
+                        }
+                        LabeledContent("Free Wrapped stories left") {
+                            Text("\(store.access.freeWrappedLeft) of \(Feature.freeWrappedChats)")
+                        }
+                    }
+                    Button {
+                        Task { await restore() }
+                    } label: {
+                        HStack {
+                            Label("Restore purchases", systemImage: "arrow.clockwise")
+                            if restoring {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(restoring)
+                } header: {
+                    Text("Pro")
+                } footer: {
+                    if !store.access.unlockedChats.isEmpty {
+                        Text("\(store.access.unlockedChats.count) chat(s) unlocked by a one-time purchase.")
+                    }
+                }
+
+                Section("Help") {
+                    Button("How to add a chat from WhatsApp", systemImage: "questionmark.circle", action: onShowGuide)
+                }
+
+                Section {
+                    Label("Your chats never leave this iPhone. No account, no upload, no tracking.", systemImage: "lock.shield")
+                        .foregroundStyle(.secondary)
+                    Link(destination: URL(string: "https://whatsanalyze.com")!) {
+                        Label("whatsanalyze.com", systemImage: "globe")
+                    }
+                    Link(destination: URL(string: "https://whatsanalyze.com/impressum")!) {
+                        Label("Imprint", systemImage: "building.2")
+                    }
+                    Button("Rate WhatsAnalyze", systemImage: "star") { requestReview() }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Version \(Self.version)")
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .manageSubscriptionsSheet(isPresented: $managingSubscription)
+            .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(restoreMessage ?? "")
+            }
+        }
+    }
+
+    private func restore() async {
+        restoring = true
+        defer { restoring = false }
+        do {
+            try await AppStore.sync()
+            await store.refreshEntitlements()
+            restoreMessage = store.access.isPro || !store.access.unlockedChats.isEmpty
+                ? String(localized: "Your purchases are restored.")
+                : String(localized: "No purchases were found for this Apple Account.")
+        } catch {
+            restoreMessage = error.localizedDescription
+        }
+    }
+
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
+    }
+}

@@ -5,6 +5,7 @@ import UIKit
 /// The Wrapped story: the web app's own story (WebEmbed, `wrapped.html`)
 /// full screen, so it looks and plays exactly as on whatsanalyze.com. The
 /// app decides who may watch it: three different chats free, then Pro.
+/// Before a free story is used, it says so and waits to be asked.
 struct WrappedView: View {
     let loaded: ChatLibrary.LoadedChat
 
@@ -12,6 +13,13 @@ struct WrappedView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var unlocked = false
     @State private var showingPaywall = false
+
+    private var fingerprint: String? { loaded.saved.fingerprint }
+    /// Watching costs nothing: Pro, or this chat was unwrapped before.
+    private var isFree: Bool {
+        store.access.isPro || fingerprint.map { store.access.wrappedChats.contains($0) } == true
+    }
+    private var mayWatch: Bool { store.access.allows(.wrapped(chatFingerprint: fingerprint)) }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -36,6 +44,8 @@ struct WrappedView: View {
                     }
                 )
                 .ignoresSafeArea()
+            } else if mayWatch {
+                start
             } else {
                 gate
             }
@@ -49,20 +59,46 @@ struct WrappedView: View {
                 .padding(.trailing, 16)
                 .padding(.top, 22)
         }
-        .onAppear(perform: checkAccess)
-        .sheet(isPresented: $showingPaywall, onDismiss: checkAccess) {
+        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            if isFree { unlocked = true }
+        }
+        .sheet(isPresented: $showingPaywall, onDismiss: {
+            if isFree { unlocked = true }
+        }) {
             NavigationStack { PaywallView(reason: "Unwrap as many chats as you like") }
+                .preferredColorScheme(.light)
         }
     }
 
-    /// Three different chats for free, then Pro (`Feature.freeWrappedChats`).
-    private func checkAccess() {
-        guard !unlocked else { return }
-        let fingerprint = loaded.saved.fingerprint
-        if store.access.allows(.wrapped(chatFingerprint: fingerprint)) {
-            store.markWrapped(chatFingerprint: fingerprint)
-            unlocked = true
+    /// Plays it, counting it against the free stories if it is not free.
+    private func play() {
+        store.markWrapped(chatFingerprint: fingerprint)
+        unlocked = true
+    }
+
+    /// A free story is about to be used: say so first.
+    private var start: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Text("🎁").font(.system(size: 72))
+            Text("Unwrap “\(loaded.saved.title)”")
+                .font(.title.bold())
+                .multilineTextAlignment(.center)
+            Text("This uses 1 of your \(store.access.freeWrappedLeft) free Wrapped stories. Watching it again later stays free.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Theme.inkInvertMuted)
+            Button("Unwrap it", action: play)
+                .buttonStyle(AccentPillButtonStyle())
+                .padding(.top, 8)
+            Button("Unlimited stories with Pro") { showingPaywall = true }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accentLight)
+            Spacer()
         }
+        .foregroundStyle(Theme.inkInvert)
+        .padding(32)
     }
 
     private var gate: some View {

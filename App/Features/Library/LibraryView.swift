@@ -8,7 +8,7 @@ struct LibraryView: View {
     @Environment(ChatLibrary.self) private var library
     @State private var choosingFile = false
     @State private var showingHelp = false
-    @State private var showingPaywall = false
+    @State private var showingSettings = false
 
     var body: some View {
         Group {
@@ -19,28 +19,21 @@ struct LibraryView: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
             } else {
-                // The site's light section: ink on #f5f5f7, white cards. Light
-                // whatever the phone's appearance, or the system's white text
-                // ends up on the light surface.
                 ChatList()
                     .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
-                    .toolbarColorScheme(.light, for: .navigationBar)
-                    .environment(\.colorScheme, .light)
             }
         }
         .navigationTitle(library.chats.isEmpty ? "" : "WhatsAnalyze")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Pro", systemImage: "sparkles") { showingPaywall = true }
+                Button("Settings", systemImage: "gearshape") { showingSettings = true }
             }
             if !library.chats.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("How to add a chat", systemImage: "questionmark.circle") { showingHelp = true }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Add chat", systemImage: "plus") {
                         Button("Choose exported file", systemImage: "folder") { choosingFile = true }
                         Button("Add the sample chat", systemImage: "text.bubble") { addSample() }
+                        Divider()
                         Button("How to export from WhatsApp", systemImage: "questionmark.circle") { showingHelp = true }
                     }
                 }
@@ -66,8 +59,12 @@ struct LibraryView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingPaywall) {
-            NavigationStack { PaywallView() }
+        .sheet(isPresented: $showingSettings) {
+            SettingsView(onShowGuide: {
+                showingSettings = false
+                showingHelp = true
+            })
+            .preferredColorScheme(.light)
         }
     }
 
@@ -76,44 +73,50 @@ struct LibraryView: View {
     }
 }
 
-/// The saved chats, newest first.
+/// The saved chats, last opened first, searchable by name and people.
 private struct ChatList: View {
     @Environment(ChatLibrary.self) private var library
     @State private var renaming: SavedChat?
     @State private var newTitle = ""
+    @State private var deleting: SavedChat?
+    @State private var query = ""
+
+    private var shown: [SavedChat] { library.chats.filter { $0.matches(query) } }
 
     var body: some View {
         List {
             Section {
-                ForEach(library.chats) { chat in
+                ForEach(shown) { chat in
                     NavigationLink(value: chat.id) {
                         ChatRow(chat: chat)
                     }
                     .listRowBackground(Theme.surfaceWhite)
                     .swipeActions {
-                        Button("Delete", systemImage: "trash", role: .destructive) { library.delete(chat.id) }
-                        Button("Rename", systemImage: "pencil") {
-                            newTitle = chat.title
-                            renaming = chat
-                        }
-                        .tint(.orange)
+                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = chat }
+                        Button("Rename", systemImage: "pencil") { startRenaming(chat) }
+                            .tint(.orange)
                     }
                     .contextMenu {
-                        Button("Rename", systemImage: "pencil") {
-                            newTitle = chat.title
-                            renaming = chat
-                        }
-                        Button("Delete", systemImage: "trash", role: .destructive) { library.delete(chat.id) }
+                        Button("Rename", systemImage: "pencil") { startRenaming(chat) }
+                        Button("Delete", systemImage: "trash", role: .destructive) { deleting = chat }
                     }
                 }
             } footer: {
-                Label("Chats are stored only on this iPhone.", systemImage: "lock.fill")
-                    .foregroundStyle(Theme.inkFaint)
+                if query.isEmpty {
+                    Label("Chats are stored only on this iPhone.", systemImage: "lock.fill")
+                        .foregroundStyle(Theme.inkFaint)
+                }
             }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.surfaceLight.ignoresSafeArea())
         .foregroundStyle(Theme.ink)
+        .searchable(text: $query, prompt: "Chats and people")
+        .overlay {
+            if shown.isEmpty, !query.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
         .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newTitle)
             Button("Save") {
@@ -121,6 +124,22 @@ private struct ChatList: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+        .confirmationDialog(
+            "Delete “\(deleting?.title ?? "")”?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete chat", role: .destructive) {
+                if let deleting { library.delete(deleting.id) }
+            }
+        } message: {
+            Text("It is removed from this iPhone. Your WhatsApp chat is not affected; you can export and add it again.")
+        }
+    }
+
+    private func startRenaming(_ chat: SavedChat) {
+        newTitle = chat.title
+        renaming = chat
     }
 }
 
@@ -129,17 +148,17 @@ private struct ChatRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Avatar(title: chat.title, isGroup: chat.participants.count > 2)
+            ChatAvatar(title: chat.title, isGroup: chat.isGroup)
             VStack(alignment: .leading, spacing: 3) {
                 Text(chat.title)
                     .font(.headline)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                Text(summary)
+                Text(chat.summary)
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
                     .lineLimit(1)
-                if let range {
+                if let range = chat.dateRange {
                     Text(range)
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)
@@ -147,38 +166,5 @@ private struct ChatRow: View {
             }
         }
         .padding(.vertical, 4)
-    }
-
-    private var summary: String {
-        let people = chat.participants.count > 2
-            ? String(localized: "\(chat.participants.count) people")
-            : chat.participants.joined(separator: " & ")
-        return String(localized: "\(chat.messageCount) messages · \(people)")
-    }
-
-    private var range: String? {
-        guard let first = chat.firstDate, let last = chat.lastDate else { return nil }
-        return "\(first.formatted(.dateTime.month(.abbreviated).year())) – \(last.formatted(.dateTime.month(.abbreviated).year()))"
-    }
-}
-
-private struct Avatar: View {
-    let title: String
-    let isGroup: Bool
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Color(hex: ChatPalette.color(for: title.unicodeScalars.reduce(0) { $0 &+ Int($1.value) })).gradient)
-            if isGroup {
-                Image(systemName: "person.3.fill").font(.footnote).foregroundStyle(.white)
-            } else {
-                Text(initial).font(.headline).foregroundStyle(.white)
-            }
-        }
-        .frame(width: 44, height: 44)
-    }
-
-    private var initial: String {
-        title.first(where: { $0.isLetter || $0.isNumber }).map { String($0).uppercased() } ?? "#"
     }
 }

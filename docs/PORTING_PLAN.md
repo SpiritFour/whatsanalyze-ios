@@ -37,7 +37,7 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `pages/tools/{message-counter,word-counter,chat-heatmap,inactivity,losing-interest,always-texting-first}.vue` | `tools.html` in `ToolsView` | ✅ the pages verbatim, results only (hero, examples, FAQ, AI offers hidden) |
 | `components/tools/CourtPdfSection.vue` (court evidence, proof of relationship) | `renderCourt` in `pdf.html`, `CourtPDFView` | ✅ A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media |
 | AI tools (`ai-chat-analyzer`, `same-fight-again`, `what-to-reply`, coach) | — | ❌ need the website's backend (Stripe-only) or a 1–2 GB local model |
-| `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, live preview |
+| `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form, chat book and court transcript) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web; the website's live preview (`ChatPreview.vue`) · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, cover preview |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | — | ❌ the share extension keeps only the chat text |
 | `whatsapp-chat-parser` 4.0.2 `parseString` | `ChatKit/Parsing/WhatsAppParser.swift` | ✅ for the library (names, counts, dates); the web code parses again itself |
@@ -82,7 +82,8 @@ show is decided by the web code (`designForAccess`), as on the website.
 
 ## Next
 
-1. **PDF parity:** the missing options above and a live preview.
+1. **PDF parity:** the missing options above (custom colours, wallpaper,
+   avatars, cover photo, date range) and the cover preview (`CoverPreview.vue`).
 2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
    i18n), so the app has one language.
 3. **Large chats:** measure 100k+ message exports in all three web views.

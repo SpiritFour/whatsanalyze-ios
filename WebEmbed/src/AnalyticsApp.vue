@@ -149,6 +149,11 @@ export const chat = ref<any>(null);
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
 }
+/* In the app's own scrolling screen: as tall as the content, no more. */
+.app-auto-height .analytics-page {
+  min-height: 0;
+  padding-bottom: 32px;
+}
 .analytics-page *,
 .analytics-page *::before,
 .analytics-page *::after {

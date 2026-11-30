@@ -77,26 +77,8 @@ struct ToolsView: View {
                     }
                     .listRowBackground(Theme.surfaceWhite)
                 }
-            } header: {
-                Text("Analyse")
-            }
-
-            Section {
-                NavigationLink {
-                    CourtPDFView(loaded: loaded)
-                } label: {
-                    ToolRow(
-                        title: "Court transcript PDF",
-                        subtitle: "Evidence or proof of a relationship: a verbatim, fingerprinted transcript",
-                        systemImage: "building.columns",
-                        tint: Color(hex: "#818cf8")
-                    )
-                }
-                .listRowBackground(Theme.surfaceWhite)
-            } header: {
-                Text("Documents")
             } footer: {
-                Text("Everything is worked out on this iPhone; the chat never leaves it.")
+                Text("Everything is worked out on this iPhone; the chat never leaves it. The court transcript is with the PDFs.")
             }
         }
         .scrollContentBackground(.hidden)

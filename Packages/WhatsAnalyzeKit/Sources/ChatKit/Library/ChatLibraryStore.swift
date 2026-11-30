@@ -10,6 +10,20 @@ public struct SavedChat: Sendable, Hashable, Codable, Identifiable {
     public var participants: [String]
     public var firstDate: Date?
     public var lastDate: Date?
+    /// When it was last opened; nil until it is. Optional, so an index
+    /// written before this existed still reads.
+    public var openedAt: Date?
+
+    /// What the library sorts by: last opened, or added.
+    public var recentAt: Date { max(openedAt ?? addedAt, addedAt) }
+
+    /// Whether the chat's title or a participant contains `text`.
+    public func matches(_ text: String) -> Bool {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        return title.localizedCaseInsensitiveContains(query)
+            || participants.contains { $0.localizedCaseInsensitiveContains(query) }
+    }
 }
 
 /// The saved chats on disk: `index.json` plus the chat text of each export
@@ -45,11 +59,21 @@ public struct ChatLibraryStore: Sendable {
     private var chatsURL: URL { directory.appendingPathComponent("chats", isDirectory: true) }
     private func textURL(_ id: UUID) -> URL { chatsURL.appendingPathComponent("\(id.uuidString).txt") }
 
-    /// Newest first.
+    /// Most recently opened or added first.
     public func list() -> [SavedChat] {
         guard let data = try? Data(contentsOf: indexURL),
               let chats = try? Self.decoder.decode([SavedChat].self, from: data) else { return [] }
-        return chats.sorted { $0.addedAt > $1.addedAt }
+        return chats.sorted { $0.recentAt > $1.recentAt }
+    }
+
+    /// Notes that a chat was opened, for the library's order.
+    public func markOpened(_ id: UUID, now: Date = .now) throws {
+        try locked {
+            var chats = list()
+            guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+            chats[index].openedAt = now
+            try write(chats)
+        }
     }
 
     /// Saves an export's text. The same export added twice is kept once:

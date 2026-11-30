@@ -70,7 +70,7 @@ struct ExportGuide: View {
             .buttonStyle(AccentPillButtonStyle())
 
             Button(action: onSample) {
-                Label("Try it with a sample chat", systemImage: "sparkles")
+                Label("Try it with a sample chat", systemImage: "text.bubble")
             }
             .buttonStyle(OutlinePillButtonStyle())
 
