@@ -158,8 +158,14 @@ private struct ChatRow: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
                     .lineLimit(1)
-                if let range = chat.dateRange {
-                    Text(range)
+                if let media = chat.mediaSummary {
+                    Label(media, systemImage: "photo.on.rectangle")
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkMuted)
+                        .lineLimit(1)
+                }
+                if let details = chat.rangeAndSize {
+                    Text(details)
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)
                 }

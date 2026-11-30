@@ -1,6 +1,7 @@
 import ChatKit
 import Foundation
 import Observation
+import UIKit
 
 /// The saved chats, what is open, and moving new exports in — from the file
 /// picker, "Open in", or the share extension's inbox.
@@ -13,13 +14,38 @@ final class ChatLibrary {
         let saved: SavedChat
         /// The export as WhatsApp wrote it.
         let text: String
+        /// Its kept media (previews, voice messages); empty without.
+        let media: [MediaItem]
+
+        /// The media as the web code gets it: where the files are served
+        /// (WebEmbed's scheme, `/media/<id>/`) and what each one is.
+        var webMedia: [String: Any] {
+            [
+                "base": "\(WebEmbed.scheme)://app/media/\(saved.id.uuidString)/",
+                "items": media.compactMap { item -> [String: Any]? in
+                    guard let file = item.file else { return nil }
+                    var entry: [String: Any] = ["name": item.name, "kind": item.kind.rawValue, "file": file]
+                    if let duration = item.duration { entry["duration"] = duration }
+                    return entry
+                },
+            ]
+        }
+    }
+
+    /// An export's media being made into previews: files done of total.
+    struct ImportProgress: Equatable {
+        var done: Int
+        var total: Int
     }
 
     private(set) var chats: [SavedChat] = []
     /// The navigation stack: a chat id when one is open.
     var path: [UUID] = []
     var isImporting = false
+    /// Set while an export's media is read.
+    var importProgress: ImportProgress?
     var importError: String?
+    private var isImportingInbox = false
 
     private let store = AppGroup.library
     private let inbox = AppGroup.inbox
@@ -29,22 +55,40 @@ final class ChatLibrary {
 
     init() {
         chats = store.list()
+        // Sizes for chats saved before they were kept.
+        if chats.contains(where: { $0.storedBytes == nil }) {
+            let store = store
+            Task {
+                try? await Task.detached(priority: .utility) { try store.backfillSizes() }.value
+                refresh()
+            }
+        }
     }
 
     func chat(id: UUID) -> SavedChat? { chats.first { $0.id == id } }
 
     // MARK: Adding
 
-    /// A .zip or .txt from the file picker or "Open in"; opens it when saved.
+    /// A .zip or .txt from the file picker or "Open in", media and all;
+    /// opens it when saved.
     func importFile(_ url: URL) async {
         isImporting = true
-        defer { isImporting = false }
+        importProgress = nil
+        let background = UIApplication.shared.beginBackgroundTask(withName: "Add chat")
+        defer {
+            isImporting = false
+            importProgress = nil
+            UIApplication.shared.endBackgroundTask(background)
+        }
         let store = store
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
+            let progress = progressReporter()
             let saved = try await Task.detached(priority: .userInitiated) {
-                try store.add(fileAt: url)
+                let saved = try store.add(fileAt: url)
+                // The chat is saved either way; media it can't read stays out.
+                return (try? await store.addMedia(from: url, to: saved, previewer: MediaPreviews(), progress: progress)) ?? saved
             }.value
             refresh()
             open(saved.id)
@@ -53,16 +97,36 @@ final class ChatLibrary {
         }
     }
 
-    /// Picks up what the share extension saved while the app was away.
-    /// One new chat opens right away; several are just listed.
+    /// Picks up what the share extension saved while the app was away,
+    /// media and all. One new chat opens right away; several are just listed.
     func importInbox() async {
         let store = store, inbox = inbox
+        // Coming back to the app while it runs must not import twice.
+        guard !isImportingInbox, !inbox.pending().isEmpty else { return }
+        isImportingInbox = true
+        isImporting = true
+        importProgress = nil
+        let background = UIApplication.shared.beginBackgroundTask(withName: "Add chat")
+        defer {
+            isImportingInbox = false
+            isImporting = false
+            importProgress = nil
+            UIApplication.shared.endBackgroundTask(background)
+        }
+        let progress = progressReporter()
         let added = await Task.detached(priority: .userInitiated) {
-            store.importInbox(inbox)
+            await store.importInbox(inbox, previewer: MediaPreviews(), progress: progress)
         }.value
         guard !added.isEmpty else { return }
         refresh()
         if added.count == 1 { open(added[0].id) }
+    }
+
+    /// Reports media progress on the main actor, from wherever it is made.
+    private func progressReporter() -> @Sendable (Int, Int) -> Void {
+        { [weak self] done, total in
+            Task { @MainActor in self?.importProgress = ImportProgress(done: done, total: total) }
+        }
     }
 
     func addSample() async {
@@ -112,9 +176,20 @@ final class ChatLibrary {
         }
         try? await Task.detached(priority: .utility) { try store.markOpened(id) }.value
         refresh()
-        let result = LoadedChat(saved: chat(id: id) ?? saved, text: text)
+        let current = chat(id: id) ?? saved
+        let media = current.media == nil ? [] : await Task.detached(priority: .userInitiated) { store.media(current) }.value
+        let result = LoadedChat(saved: current, text: text, media: media)
         lastLoaded = result
         return result
+    }
+
+    // MARK: AI reading
+
+    /// The chat's latest AI reading, as the web's report JSON.
+    func reading(_ id: UUID) -> String? { store.reading(id) }
+
+    func saveReading(_ json: String, for id: UUID) {
+        try? store.saveReading(json, for: id)
     }
 
     private func refresh() {

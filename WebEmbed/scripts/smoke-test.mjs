@@ -16,7 +16,11 @@ const types = { ".html": "text/html", ".css": "text/css", ".js": "text/javascrip
 
 const server = createServer(async (req, res) => {
   try {
-    const path = join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
+    const pathname = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    // The app serves a chat's kept media under /media/<chat id>/ (WebEmbed.swift).
+    const path = pathname.startsWith("/media/test/")
+      ? join(here, "scripts/fixtures/media", pathname.slice("/media/test/".length))
+      : join(root, pathname);
     res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" });
     res.end(await readFile(path));
   } catch {
@@ -64,6 +68,34 @@ for (const [name, fullAccess, options] of [
     process.exitCode = 1;
   }
 }
+// Media: a photo, a video's poster and a voice message kept with a chat.
+{
+  const lines = [
+    "[13/09/2025, 10:00:00] Emma: \u200e<attached: 00000002-PHOTO-2025-09-13-10-00-00.jpg>",
+    "[13/09/2025, 10:01:00] Leo: \u200e<attached: 00000003-VIDEO-2025-09-13-10-01-00.mp4>",
+    "[13/09/2025, 10:02:00] Emma: \u200e<attached: 00000004-AUDIO-2025-09-13-10-02-00.opus>",
+    "[13/09/2025, 10:03:00] Leo: nice",
+  ].join("\n");
+  const media = {
+    base: `http://127.0.0.1:${port}/media/test/`,
+    items: [
+      { name: "00000002-PHOTO-2025-09-13-10-00-00.jpg", kind: "photo", file: "00000002-PHOTO-2025-09-13-10-00-00.jpg" },
+      { name: "00000003-VIDEO-2025-09-13-10-01-00.mp4", kind: "video", file: "00000003-VIDEO-2025-09-13-10-01-00.mp4.jpg", duration: 12.4 },
+      { name: "00000004-AUDIO-2025-09-13-10-02-00.opus", kind: "voice", file: "00000004-AUDIO-2025-09-13-10-02-00.opus" },
+    ],
+  };
+  const base64 = await page.evaluate((request) => window.WhatsAnalyzePDF.render(request), {
+    text: lines, title: "Emma & Leo", locale: "en", fullAccess: true, options: { analysis: false }, media,
+  });
+  const bytes = Buffer.from(base64, "base64");
+  await writeFile(join(outDir, "smoke-media.pdf"), bytes);
+  const pdf = bytes.toString("latin1");
+  const images = (pdf.match(/\/Subtype\s*\/Image/g) ?? []).length;
+  console.log(`media: ${bytes.length} bytes, ${images} images`);
+  // The photo and the poster, at least (plus the voice message's icons).
+  if (images < 2) process.exitCode = 1;
+}
+
 // The court transcript (court evidence / proof of relationship).
 for (const [name, fullAccess] of [["court-free", false], ["court-full", true]]) {
   const base64 = await page.evaluate((request) => window.WhatsAnalyzePDF.renderCourt(request), { text, paper: "letter", fullAccess });
@@ -164,6 +196,47 @@ if (process.env.SHOTS) {
   console.log(`preview: ${light} / ${romance} elements${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
   if (light < 100 || romance < 100 || problems.length) process.exitCode = 1;
   if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-preview.png") });
+  await view.close();
+}
+
+// AI: the site's on-device analysis, with the app's model faked by the
+// website's own sample reading (Apple's model only runs on a device).
+{
+  const reading = JSON.parse(await readFile(resolve(here, "web/static/sample/ai/en.json"), "utf8").catch(() => "null"))
+    ?.readings?.none ?? { summary: "A chat.", vibe: "warm", topics: [], people: [], dynamics: [], highlights: [], answer: "" };
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
+  const problems = [];
+  view.on("pageerror", (e) => problems.push(e.message));
+  view.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  await view.addInitScript((reading) => {
+    window.calls = [];
+    window.saved = null;
+    window.failed = null;
+    window.webkit = { messageHandlers: {
+      ready: { postMessage() {} },
+      busy: { postMessage() {} },
+      stop: { postMessage() {} },
+      report: { postMessage(json) { window.saved = json; } },
+      failed: { postMessage(f) { window.failed = f; } },
+      // As the app's model: notes for each part, then the report as JSON.
+      llm: { postMessage(request) {
+        window.calls.push(request);
+        const wantsReport = !!request.response_format;
+        return Promise.resolve({ content: wantsReport ? JSON.stringify(reading) : "Notes: they plan trips and joke a lot.", finish: "stop" });
+      } },
+    } };
+  }, reading);
+  await view.goto(`http://127.0.0.1:${port}/ai.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeAI);
+  await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text, locale: "en" });
+  await view.click(".run__button");
+  await view.waitForFunction(() => window.saved || window.failed, null, { timeout: 30_000 });
+  const calls = await view.evaluate(() => window.calls.length);
+  const failed = await view.evaluate(() => window.failed);
+  const reportShown = (await view.locator(".report-summary").count()) ? await view.locator(".report-summary").innerText() : "";
+  console.log(`ai: ${calls} model calls, ${failed ? `failed ${JSON.stringify(failed)}` : "report saved"}${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
+  if (failed || calls < 2 || problems.length || !reportShown.includes(reading.summary.slice(0, 30))) process.exitCode = 1;
+  if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-ai.png"), fullPage: true });
   await view.close();
 }
 

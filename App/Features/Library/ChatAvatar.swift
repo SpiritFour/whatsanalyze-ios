@@ -42,4 +42,26 @@ extension SavedChat {
         guard let firstDate, let lastDate else { return nil }
         return "\(firstDate.formatted(.dateTime.month(.abbreviated).year())) – \(lastDate.formatted(.dateTime.month(.abbreviated).year()))"
     }
+
+    /// "12.4 MB" on this iPhone.
+    var sizeText: String? {
+        storedBytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+    }
+
+    /// "84 photos · 12 videos · 30 voice messages"; nil without media.
+    var mediaSummary: String? {
+        guard let media, !media.isEmpty else { return nil }
+        var parts: [String] = []
+        if media.photos > 0 { parts.append(String(localized: "\(media.photos) photos")) }
+        if media.videos > 0 { parts.append(String(localized: "\(media.videos) videos")) }
+        if media.voice > 0 { parts.append(String(localized: "\(media.voice) voice messages")) }
+        if parts.isEmpty, media.other > 0 { parts.append(String(localized: "\(media.other) files")) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "Sep 2025 – Oct 2026 · 12.4 MB".
+    var rangeAndSize: String? {
+        let parts = [dateRange, sizeText].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }

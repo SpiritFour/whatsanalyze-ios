@@ -96,7 +96,7 @@ struct PDFToolView: View {
             EmbedWebView(
                 page: "preview.html",
                 object: "WhatsAnalyzePreview",
-                request: ["text": loaded.text, "title": loaded.saved.title, "locale": WebEmbed.locale],
+                request: ["text": loaded.text, "title": loaded.saved.title, "locale": WebEmbed.locale, "media": loaded.webMedia],
                 background: .clear,
                 update: (
                     key: AnyHashable([AnyHashable(options), AnyHashable(fullAccess)]),
@@ -281,6 +281,7 @@ struct PDFToolView: View {
                     text: loaded.text,
                     title: loaded.saved.title,
                     options: options.webOptions,
+                    media: loaded.webMedia,
                     fullAccess: fullAccess
                 )
             case .court:

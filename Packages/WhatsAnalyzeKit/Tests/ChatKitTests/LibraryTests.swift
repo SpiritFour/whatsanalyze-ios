@@ -1,6 +1,14 @@
 import Foundation
 import Testing
+import ZIPFoundation
 @testable import ChatKit
+
+final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: (Int, Int)?
+    func record(_ done: Int, _ total: Int) { lock.lock(); value = (done, total); lock.unlock() }
+    var last: (Int, Int)? { lock.lock(); defer { lock.unlock() }; return value }
+}
 
 @Suite struct LibraryTests {
     private func tempDirectory() throws -> URL {
@@ -38,7 +46,7 @@ import Testing
         }
     }
 
-    @Test func inboxHandOver() throws {
+    @Test func inboxHandOver() async throws {
         let root = try tempDirectory()
         let inbox = ChatInbox(directory: root.appendingPathComponent("Inbox"))
         let export = root.appendingPathComponent("WhatsApp Chat - Mia.txt")
@@ -52,7 +60,7 @@ import Testing
         #expect(throws: (any Error).self) { try inbox.deposit(fileAt: notAChat) }
 
         let store = ChatLibraryStore(directory: root.appendingPathComponent("Library"))
-        let added = store.importInbox(inbox)
+        let added = await store.importInbox(inbox)
         #expect(added.map(\.title) == ["Mia"])
         #expect(inbox.pending().isEmpty)
         #expect(store.list().count == 1)
@@ -91,6 +99,106 @@ import Testing
         try Data(json.utf8).write(to: directory.appendingPathComponent("index.json"))
         let chats = ChatLibraryStore(directory: directory).list()
         #expect(chats.count == 1 && chats[0].openedAt == nil)
+    }
+
+    /// An iOS export with a photo, a voice message, a video and a sticker.
+    private func exportWithMedia(in root: URL) throws -> URL {
+        let chat = "[03/01/2026, 14:00:00] Mia: \u{200E}<attached: 00000001-PHOTO-2026-01-03.jpg>\n[03/01/2026, 14:01:00] Jonas: \u{200E}<attached: 00000002-AUDIO-2026-01-03.opus>\n[03/01/2026, 14:02:00] Mia: \u{200E}<attached: 00000003-VIDEO-2026-01-03.mp4>\n[03/01/2026, 14:03:00] Jonas: ok"
+        let url = root.appendingPathComponent("WhatsApp Chat - Mia.zip")
+        let archive = try Archive(url: url, accessMode: .create)
+        for (name, data) in [
+            ("_chat.txt", Data(chat.utf8)),
+            ("00000001-PHOTO-2026-01-03.jpg", Data(repeating: 1, count: 1000)),
+            ("00000002-AUDIO-2026-01-03.opus", Data(repeating: 2, count: 300)),
+            ("00000003-VIDEO-2026-01-03.mp4", Data(repeating: 3, count: 5000)),
+            ("00000004-STICKER-2026-01-03.webp", Data(repeating: 4, count: 50)),
+        ] {
+            try archive.addEntry(with: name, type: .file, uncompressedSize: Int64(data.count), compressionMethod: .deflate) { position, size in
+                data.subdata(in: Int(position)..<Int(position) + size)
+            }
+        }
+        return url
+    }
+
+    /// Writes a "preview" for photos and videos, as the app's previewer does.
+    struct FakePreviewer: MediaPreviewer {
+        func preview(of file: URL, item: MediaItem, into folder: URL) async throws -> MediaItem? {
+            var result = item
+            switch item.kind {
+            case .photo, .video:
+                let name = item.name + ".jpg"
+                try Data(repeating: 9, count: 100).write(to: folder.appendingPathComponent(name))
+                result.file = name
+                result.duration = item.kind == .video ? 12 : nil
+            case .voice:
+                return try await PlainMediaPreviewer().preview(of: file, item: item, into: folder)
+            case .other:
+                break
+            }
+            return result
+        }
+    }
+
+    @Test func mediaKeptWithTheChat() async throws {
+        let root = try tempDirectory()
+        let store = ChatLibraryStore(directory: root.appendingPathComponent("Library"))
+        let export = try exportWithMedia(in: root)
+        #expect(MediaFiles.hasMedia(export))
+
+        let saved = try store.add(fileAt: export)
+        #expect(saved.media == nil && saved.storedBytes != nil)
+        let counted = Counter()
+        let withMedia = try await store.addMedia(from: export, to: saved, previewer: FakePreviewer()) { done, total in
+            counted.record(done, total)
+        }
+        #expect(withMedia.media == MediaCounts([
+            MediaItem(name: "a.jpg", kind: .photo, originalBytes: 0),
+            MediaItem(name: "b.opus", kind: .voice, originalBytes: 0),
+            MediaItem(name: "c.mp4", kind: .video, originalBytes: 0),
+            MediaItem(name: "d.webp", kind: .other, originalBytes: 0),
+        ]))
+        #expect(counted.last.map { $0 == 4 && $1 == 4 } == true)
+
+        let items = store.media(withMedia)
+        #expect(items.count == 4)
+        let video = try #require(items.first { $0.kind == .video })
+        #expect(video.file == "00000003-VIDEO-2026-01-03.mp4.jpg" && video.duration == 12 && video.originalBytes == 5000)
+        let voice = try #require(items.first { $0.kind == .voice })
+        #expect(voice.file == "00000002-AUDIO-2026-01-03.opus")
+        #expect(FileManager.default.fileExists(atPath: store.mediaFolder(saved.id).appendingPathComponent(voice.file!).path))
+        // Text + the kept files (two previews of 100 bytes, the voice message) + the manifest.
+        #expect((withMedia.storedBytes ?? 0) > 500)
+        #expect(store.list().first?.media == withMedia.media)
+
+        // Already has its media: not made again.
+        let again = try await store.addMedia(from: export, to: withMedia, previewer: FakePreviewer())
+        #expect(again == withMedia)
+
+        try store.delete(saved.id)
+        #expect(!FileManager.default.fileExists(atPath: store.mediaFolder(saved.id).path))
+    }
+
+    @Test func inboxKeepsTheExportWithMedia() async throws {
+        let root = try tempDirectory()
+        let inbox = ChatInbox(directory: root.appendingPathComponent("Inbox"))
+        let export = try exportWithMedia(in: root)
+        #expect(try inbox.deposit(fileAt: export) == "Mia")
+        #expect(inbox.pending().first?.file.pathExtension == "zip")
+
+        let store = ChatLibraryStore(directory: root.appendingPathComponent("Library"))
+        let added = await store.importInbox(inbox, previewer: FakePreviewer())
+        #expect(added.first?.media?.photos == 1 && added.first?.media?.videos == 1 && added.first?.media?.voice == 1)
+        #expect(inbox.pending().isEmpty)
+    }
+
+    @Test func readingKeptAndDeleted() throws {
+        let store = ChatLibraryStore(directory: try tempDirectory())
+        let saved = try store.add(text: text, title: "Mia")
+        #expect(store.reading(saved.id) == nil)
+        try store.saveReading(#"{"kind":"ai"}"#, for: saved.id)
+        #expect(store.reading(saved.id) == #"{"kind":"ai"}"#)
+        try store.delete(saved.id)
+        #expect(store.reading(saved.id) == nil)
     }
 
     @Test func titles() {

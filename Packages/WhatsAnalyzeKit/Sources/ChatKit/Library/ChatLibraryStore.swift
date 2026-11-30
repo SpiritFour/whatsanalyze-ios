@@ -13,6 +13,11 @@ public struct SavedChat: Sendable, Hashable, Codable, Identifiable {
     /// When it was last opened; nil until it is. Optional, so an index
     /// written before this existed still reads.
     public var openedAt: Date?
+    /// The export's media kept with it (previews, voice messages); nil
+    /// for a chat added without media.
+    public var media: MediaCounts?
+    /// What the chat takes on this iPhone: its text and its media.
+    public var storedBytes: Int64?
 
     /// What the library sorts by: last opened, or added.
     public var recentAt: Date { max(openedAt ?? addedAt, addedAt) }
@@ -46,7 +51,7 @@ public struct ChatLibraryStore: Sendable {
     }
 
     /// Serialises every read-modify-write of `index.json` in the process.
-    /// Recursive: `importInbox` adds while holding it.
+    /// Never held across a suspension point: media is made outside it.
     private static let lock = StoreLock()
 
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
@@ -56,7 +61,13 @@ public struct ChatLibraryStore: Sendable {
     }
 
     private var indexURL: URL { directory.appendingPathComponent("index.json") }
+    /// Each chat's media: `media/<id>/`, with `manifest.json`.
+    public var mediaRoot: URL { directory.appendingPathComponent("media", isDirectory: true) }
+    public func mediaFolder(_ id: UUID) -> URL { mediaRoot.appendingPathComponent(id.uuidString, isDirectory: true) }
     private var chatsURL: URL { directory.appendingPathComponent("chats", isDirectory: true) }
+    private func readingURL(_ id: UUID) -> URL {
+        directory.appendingPathComponent("readings", isDirectory: true).appendingPathComponent("\(id.uuidString).json")
+    }
     private func textURL(_ id: UUID) -> URL { chatsURL.appendingPathComponent("\(id.uuidString).txt") }
 
     /// Most recently opened or added first.
@@ -103,10 +114,13 @@ public struct ChatLibraryStore: Sendable {
                 lastDate: messages.last?.date
             )
             try FileManager.default.createDirectory(at: chatsURL, withIntermediateDirectories: true)
-            try Data(text.utf8).write(to: textURL(saved.id), options: .atomic)
-            chats.append(saved)
+            let data = Data(text.utf8)
+            try data.write(to: textURL(saved.id), options: .atomic)
+            var stored = saved
+            stored.storedBytes = Int64(data.count)
+            chats.append(stored)
             try write(chats)
-            return saved
+            return stored
         }
     }
 
@@ -138,20 +152,105 @@ public struct ChatLibraryStore: Sendable {
         try locked {
             try write(list().filter { $0.id != id })
             try? FileManager.default.removeItem(at: textURL(id))
+            try? FileManager.default.removeItem(at: mediaFolder(id))
+            try? FileManager.default.removeItem(at: readingURL(id))
         }
     }
 
-    /// Moves everything the share extension left in the inbox into the
-    /// library. Files that are not chats are dropped, not retried forever.
-    public func importInbox(_ inbox: ChatInbox, now: Date = .now) -> [SavedChat] {
-        locked {
-            var added: [SavedChat] = []
-            for item in inbox.pending() {
-                if let saved = try? add(fileAt: item.file, now: now) { added.append(saved) }
-                inbox.remove(item)
-            }
-            return added
+    // MARK: AI reading
+
+    /// The chat's latest AI reading (the web's report, as JSON), if any.
+    public func reading(_ id: UUID) -> String? {
+        (try? Data(contentsOf: readingURL(id))).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    /// Keeps a reading, replacing the one before.
+    public func saveReading(_ json: String, for id: UUID) throws {
+        let url = readingURL(id)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: url, options: .atomic)
+    }
+
+    // MARK: Media
+
+    /// Keeps the media of a .zip export with a saved chat: previews made by
+    /// `previewer` (slow for a big export, so outside the lock, into a
+    /// staging folder), then swapped in. Does nothing for an export without
+    /// media, or a chat that already has its media.
+    @discardableResult
+    public func addMedia(
+        from url: URL,
+        to saved: SavedChat,
+        previewer: MediaPreviewer,
+        progress: (@Sendable (Int, Int) -> Void)? = nil
+    ) async throws -> SavedChat {
+        guard saved.media == nil, MediaFiles.hasMedia(url) else { return saved }
+        let fileManager = FileManager.default
+        try fileManager.createDirectory(at: mediaRoot, withIntermediateDirectories: true)
+        let staging = mediaRoot.appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fileManager.removeItem(at: staging) }
+        let items = try await MediaFiles.extract(from: url, into: staging, previewer: previewer, progress: progress)
+        try Self.encoder.encode(items).write(to: staging.appendingPathComponent("manifest.json"), options: .atomic)
+
+        return try locked {
+            var chats = list()
+            // Deleted meanwhile: nothing to keep it for.
+            guard let index = chats.firstIndex(where: { $0.id == saved.id }) else { return saved }
+            let folder = mediaFolder(saved.id)
+            try? fileManager.removeItem(at: folder)
+            try fileManager.moveItem(at: staging, to: folder)
+            chats[index].media = MediaCounts(items)
+            chats[index].storedBytes = MediaFiles.size(of: folder) + textSize(saved.id)
+            try write(chats)
+            return chats[index]
         }
+    }
+
+    /// The chat's media list; empty without media.
+    public func media(_ saved: SavedChat) -> [MediaItem] {
+        guard let data = try? Data(contentsOf: mediaFolder(saved.id).appendingPathComponent("manifest.json")) else { return [] }
+        return (try? Self.decoder.decode([MediaItem].self, from: data)) ?? []
+    }
+
+    /// Fills in the size of chats saved before sizes were kept.
+    public func backfillSizes() throws {
+        try locked {
+            var chats = list()
+            var changed = false
+            for index in chats.indices where chats[index].storedBytes == nil {
+                chats[index].storedBytes = textSize(chats[index].id) + MediaFiles.size(of: mediaFolder(chats[index].id))
+                changed = true
+            }
+            if changed { try write(chats) }
+        }
+    }
+
+    private func textSize(_ id: UUID) -> Int64 {
+        let size = (try? textURL(id).resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        return Int64(size)
+    }
+
+    /// Moves everything the share extension left in the inbox into the
+    /// library, media too. Files that are not chats are dropped, not retried
+    /// forever. `progress(done, total)` counts the media of the export at
+    /// hand.
+    public func importInbox(
+        _ inbox: ChatInbox,
+        previewer: MediaPreviewer = PlainMediaPreviewer(),
+        now: Date = .now,
+        progress: (@Sendable (Int, Int) -> Void)? = nil
+    ) async -> [SavedChat] {
+        var added: [SavedChat] = []
+        for item in inbox.pending() {
+            if var saved = try? add(fileAt: item.file, now: now) {
+                if let withMedia = try? await addMedia(from: item.file, to: saved, previewer: previewer, progress: progress) {
+                    saved = withMedia
+                }
+                added.append(saved)
+            }
+            inbox.remove(item)
+        }
+        return added
     }
 
     private func write(_ chats: [SavedChat]) throws {
@@ -198,7 +297,15 @@ public struct ChatInbox: Sendable {
         let staging = directory.appendingPathComponent(".\(id)", isDirectory: true)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: true)
         let name = url.deletingPathExtension().lastPathComponent
-        try Data(text.utf8).write(to: staging.appendingPathComponent(name.isEmpty ? "WhatsApp Chat" : name).appendingPathExtension("txt"))
+        let base = staging.appendingPathComponent(name.isEmpty ? "WhatsApp Chat" : name)
+        // An export with media is kept whole, for the app to make previews
+        // of: a copy-on-write clone on the same volume, so nothing is read
+        // here. Without room for it, the chat's text alone.
+        if MediaFiles.hasMedia(url), (try? fileManager.copyItem(at: url, to: base.appendingPathExtension("zip"))) != nil {
+            // kept
+        } else {
+            try Data(text.utf8).write(to: base.appendingPathExtension("txt"))
+        }
         try fileManager.moveItem(at: staging, to: directory.appendingPathComponent(id, isDirectory: true))
         return Chat.title(fromFileName: url)
     }

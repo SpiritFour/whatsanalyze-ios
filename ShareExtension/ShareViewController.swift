@@ -4,9 +4,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// "WhatsAnalyze" in WhatsApp's Export Chat share sheet. Keeps only the chat's
-/// text (never the media), drops it in the App Group inbox, and the app picks
-/// it up the next time it comes to the foreground.
+/// "WhatsAnalyze" in WhatsApp's Export Chat share sheet. Drops the export in
+/// the App Group inbox (with its media, a copy-on-write clone; nothing is
+/// decoded here, an extension has little memory), and the app picks it up the
+/// next time it comes to the foreground, making small previews of the media.
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 

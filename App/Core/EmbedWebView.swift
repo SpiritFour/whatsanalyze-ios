@@ -26,12 +26,17 @@ struct EmbedWebView: UIViewRepresentable {
     var onFailure: @MainActor () -> Void = {}
     /// Sent to `window.<object>.update(request)` whenever `key` changes.
     var update: (key: AnyHashable, request: [String: Any])?
+    /// Messages the page awaits an answer to (`postMessage` returns a promise).
+    var replyHandlers: [String: any WKScriptMessageHandlerWithReply] = [:]
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     func makeUIView(context: Context) -> WKWebView {
         guard let root = WebEmbed.bundleRoot else { return WKWebView() }
         let configuration = WebEmbed.configuration(root: root, handler: context.coordinator, messages: ["ready"] + messages)
+        for (name, handler) in replyHandlers {
+            configuration.userContentController.addScriptMessageHandler(handler, contentWorld: .page, name: name)
+        }
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isOpaque = false
         webView.backgroundColor = background

@@ -16,7 +16,7 @@ import { chatViewCss, chatViewHtml, prepareChatMessages } from "~/utils/pdf/chat
 import { loadEmojiSprite } from "~/utils/pdf/emoji";
 import PreviewApp, { css, html, label } from "./PreviewApp.vue";
 import { createWebI18n, native, useLocale } from "./common";
-import { filtered, pdfChat, pdfLabels, pdfOptions, type PdfChat } from "./pdfChat";
+import { filtered, pdfChat, pdfLabels, pdfOptions, type PdfChat, type WebMedia } from "./pdfChat";
 
 const i18n = createWebI18n();
 createApp(PreviewApp).use(i18n).mount("#app");
@@ -33,7 +33,7 @@ async function draw(chosen: Partial<ChatViewOptions> | undefined, fullAccess: bo
   const run = ++latest;
   const { design, printable } = pdfOptions(source, chosen, fullAccess);
   const messages = filtered(source, design);
-  const prepared = await prepareChatMessages(messages.slice(0, CHAT_SAMPLE_COUNT), [], source.participants, {
+  const prepared = await prepareChatMessages(messages.slice(0, CHAT_SAMPLE_COUNT), source.attachments, source.participants, {
     showMedia: design.showMedia,
   });
   if (run !== latest) return; // a newer choice is on its way
@@ -56,11 +56,11 @@ async function draw(chosen: Partial<ChatViewOptions> | undefined, fullAccess: bo
 }
 
 (window as any).WhatsAnalyzePreview = {
-  async show(request: { text: string; title: string; locale: string }): Promise<boolean> {
+  async show(request: { text: string; title: string; locale: string; media?: WebMedia | null }): Promise<boolean> {
     locale = useLocale(i18n, request.locale);
     label.value = t("pdfTool.previewRegion");
     title = request.title;
-    source = markRaw(await pdfChat(request.text));
+    source = markRaw(await pdfChat(request.text, request.media));
     // Emoji as the PDF draws them, only for a chat that has emoji.
     const texts = [...source.chat.chatObject.map((m: any) => m.message), ...source.participants];
     if (anyEmoji(texts)) sprite = await loadEmojiSprite();

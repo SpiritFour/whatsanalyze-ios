@@ -56,7 +56,7 @@ struct ExportGuide: View {
             GuideStep(number: 2, title: "Tap the chat's name at the top",
                       text: "This opens the contact or group info.")
             GuideStep(number: 3, title: "Scroll down, tap Export Chat",
-                      text: "Choose Without Media — it's faster, and the analysis doesn't need photos.")
+                      text: "Attach Media puts photos, videos and voice messages in your PDF. Without Media is faster; the analysis works either way.")
             GuideStep(number: 4, title: "Pick WhatsAnalyze",
                       text: "Not in the row of apps? Swipe to the end, tap More and switch WhatsAnalyze on.")
         }

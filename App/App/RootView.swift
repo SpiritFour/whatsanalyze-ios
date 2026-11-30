@@ -17,7 +17,17 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .overlay {
             if library.isImporting {
-                ProgressView("Adding chat…")
+                ProgressView {
+                    if let progress = library.importProgress, progress.total > 0 {
+                        VStack(spacing: 4) {
+                            Text("Adding photos, videos and voice messages…")
+                            Text("\(progress.done) of \(progress.total)").monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .multilineTextAlignment(.center)
+                    } else {
+                        Text("Adding chat…")
+                    }
+                }
                     .padding(24)
                     .background(.regularMaterial, in: .rect(cornerRadius: 20))
             }

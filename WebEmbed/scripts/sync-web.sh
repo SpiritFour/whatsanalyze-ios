@@ -15,10 +15,16 @@ web=$(cd "${1:-$here/../../whatsanalyze}" && pwd)
 tools="pages/tools/message-counter.vue pages/tools/word-counter.vue pages/tools/chat-heatmap.vue \
 pages/tools/inactivity.vue pages/tools/losing-interest.vue pages/tools/always-texting-first.vue"
 
+# AI: the on-device analysis (utils/ai/localModel.ts, the model swapped for
+# Apple's by src/ai.ts), what it reads (digest) and asks (questions,
+# prompts in functions/src/ai/insights.ts), and the report it shows.
+ai="utils/ai/localModel.ts utils/ai/digest.js utils/ai/questions.js utils/ai/sendReading.js \
+utils/ai/localErrors.js utils/ai/llm.worker.ts components/ai/AiReport.vue functions/src/ai/insights.ts"
+
 # What the app replaces with its own stand-ins (src/shims, vite.config.js):
 # the website's upload box and its landing-page sections, the AI report and
 # the library offer. Not copied, and neither is what only they import.
-export CLOSURE_EXCEPT="components/tools/ToolDropzone.vue components/ai/AiReport.vue \
+export CLOSURE_EXCEPT="components/tools/ToolDropzone.vue \
 components/library/LibraryOffer.vue utils/ai/report.ts \
 components/landing/LandingHero.vue components/landing/LandingCards.vue components/landing/LandingSteps.vue \
 components/landing/LandingFaq.vue components/landing/LandingCta.vue components/landing/LandingButton.vue \
@@ -40,7 +46,7 @@ components/highlights/Section.vue components/charts/FunFacts.vue components/Grou
 components/charts/DonughtChart.vue components/charts/BarChart.vue components/charts/RadarChart.vue \
 components/charts/WordCloud.vue components/charts/EmojiCloud.vue components/Share.vue \
 assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs \
-$tools"
+$tools $ai"
 
 rm -rf "$here/web"
 mkdir -p "$here/web"

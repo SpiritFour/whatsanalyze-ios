@@ -25,7 +25,7 @@ import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
 import { createWebI18n, native, useLocale } from "./common";
-import { filtered, pdfChat, pdfLabels, pdfOptions } from "./pdfChat";
+import { filtered, filteredExported, pdfChat, pdfLabels, pdfOptions, type WebMedia } from "./pdfChat";
 
 export interface RenderRequest {
   /** The export's text (_chat.txt). */
@@ -36,6 +36,8 @@ export interface RenderRequest {
   options?: Partial<ChatViewOptions>;
   /** Pro or a purchase for this chat: whole chat, Pro design. */
   fullAccess: boolean;
+  /** The photos, video posters and voice messages the app keeps with it. */
+  media?: WebMedia | null;
 }
 
 // In the app's web view the PDF is written on the page: a module worker
@@ -155,18 +157,23 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
   const locale = useLocale(i18n, request.locale);
   const t = (key: string, values?: Record<string, unknown>) => i18n.global.t(key, values ?? {});
 
-  const source = await pdfChat(request.text);
-  const { chat } = source;
+  const source = await pdfChat(request.text, request.media);
+  const { chat, attachments } = source;
   const options = pdfOptions(source, request.options, request.fullAccess).printable;
   const messages = filtered(source, options);
   native("phase", "charts");
-  const analyticsSource = markRaw(options.hideSystem || options.from || options.to ? new Chat(messages) : chat);
+  // The analysis counts the chat as exported, not the media lines as printed.
+  const analyticsSource = markRaw(
+    request.media?.items.length || options.hideSystem || options.from || options.to
+      ? new Chat(filteredExported(source, options))
+      : chat,
+  );
   const analytics = await captureAnalytics(analyticsSource, options);
   native("phase", "pages");
 
   return renderChatViewPdf({
     chat,
-    attachments: [],
+    attachments,
     analytics,
     options,
     title: request.title,

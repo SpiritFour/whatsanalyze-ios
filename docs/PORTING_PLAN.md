@@ -2,10 +2,11 @@
 
 Scope: **Analytics**, the **Chat-to-PDF tool**, **Wrapped** and the
 **tools that work on the device** (counters, heatmap, inactivity, losing
-interest, always texting first, the court transcript), plus a library of saved
-chats and WhatsApp's share sheet. The AI tools (AI chat analyzer, same fight
-again, what to reply, the coach and readings), share links and the
-Firebase/Stripe backend stay web-only for now.
+interest, always texting first, the court transcript), the **AI reading on the
+device** (Apple's model), plus a library of saved chats with their photos,
+videos and voice messages, and WhatsApp's share sheet. The cloud AI and the
+other AI tools (same fight again, what to reply, the coach), share links and
+the Firebase/Stripe backend stay web-only for now.
 
 Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
@@ -35,11 +36,12 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) |
 | `utils/pdf/*` (`renderChatViewPdf`) | `pdf.html` in a hidden web view (`WebEmbed.swift`) | ✅ web code · no outro page selling the PDF |
 | `pages/tools/{message-counter,word-counter,chat-heatmap,inactivity,losing-interest,always-texting-first}.vue` | `tools.html` in `ToolsView` | ✅ the pages verbatim, results only (hero, examples, FAQ, AI offers hidden) |
-| `components/tools/CourtPdfSection.vue` (court evidence, proof of relationship) | `renderCourt` in `pdf.html`, `CourtPDFView` | ✅ A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media |
-| AI tools (`ai-chat-analyzer`, `same-fight-again`, `what-to-reply`, coach) | — | ❌ need the website's backend (Stripe-only) or a 1–2 GB local model |
+| `components/tools/CourtPdfSection.vue` (court evidence, proof of relationship) | `renderCourt` in `pdf.html`, the PDF screen's court transcript | ✅ A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media |
+| `pages/tools/ai-chat-analyzer.vue` on the device (`utils/ai/localModel.ts`, `AiReport.vue`) | `ai.html` in `AIView`, Apple's on-device model (`OnDeviceModel.swift`) | ✅ the ask form, reading in parts, the report; the latest reading kept per chat · needs Apple Intelligence |
+| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | — | ⏳ a Firebase function for iOS (App Store Pro instead of Stripe) |
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form, chat book and court transcript) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web; the website's live preview (`ChatPreview.vue`) · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, cover preview |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
-| `utils/attachments.ts` (photos, voice notes in the PDF) | — | ❌ the share extension keeps only the chat text |
+| `utils/attachments.ts` (photos, voice notes in the PDF) | `MediaPreviews.swift`, `ChatMedia.swift`, `pdfChat.ts` | ✅ photos (≤1280 px), voice messages, video poster frames with 🎬 and length (not in the website's PDF); read from disk through `wa-embed://app/media/` · not in the court transcript |
 | `whatsapp-chat-parser` 4.0.2 `parseString` | `ChatKit/Parsing/WhatsAppParser.swift` | ✅ for the library (names, counts, dates); the web code parses again itself |
 | `utils/chatFingerprint.ts` | `Chat.fingerprint` | ✅ (djb2, same seed) |
 | Library (`components/library/*`) | `ChatLibraryStore`, `LibraryView` | ✅ on device, in the App Group container |

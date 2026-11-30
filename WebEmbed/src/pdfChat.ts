@@ -11,16 +11,78 @@ import { DEFAULT_CHAT_VIEW_OPTIONS, normalizeChatViewOptions } from "~/utils/pdf
 import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
 import { filterChatMessages } from "~/utils/pdf/chatView";
 import { ONE_TIME_PRICE, formatPrice } from "~/utils/pricing";
+import type { AttachmentSource } from "~/utils/attachments";
 import { parseChatText } from "./common";
 
 export interface PdfChat {
+  /** The chat as the pages print it (media lines pointing at the kept files). */
   chat: any;
+  /** The messages as exported, for the analysis pages. */
+  messages: any[];
   participants: string[];
+  /** The kept media, read from the app's disk when a page needs a file. */
+  attachments: AttachmentSource[];
 }
 
-export async function pdfChat(text: string): Promise<PdfChat> {
-  const chat = new Chat(await parseChatText(text));
-  return { chat, participants: Object.keys(chat.personColorMap || {}) };
+/** The media the app keeps with a chat (LoadedChat.webMedia in Swift). */
+export interface WebMedia {
+  /** Where the files are served: wa-embed://app/media/<chat id>/ */
+  base: string;
+  items: { name: string; kind: "photo" | "video" | "voice" | "other"; file: string; duration?: number }[];
+}
+
+export async function pdfChat(text: string, media?: WebMedia | null): Promise<PdfChat> {
+  const messages = await parseChatText(text);
+  const { printed, attachments } = withMedia(messages, media);
+  const chat = new Chat(printed);
+  return { chat, messages, participants: Object.keys(chat.personColorMap || {}), attachments };
+}
+
+/** As chatView.ts decides a message is only its attachment's line. */
+const isAttachmentLine = (text: string, fileName: string) => {
+  const trimmed = text.trim();
+  return trimmed.includes(fileName) && trimmed.length <= fileName.length + 24;
+};
+
+/** "0:12", "1:02:05", as voice messages show their length. */
+const clock = (seconds: number) => {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rest = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
+};
+
+/**
+ * The kept files as the PDF code's attachments, each read only when a page
+ * shows it, and the messages pointing at them. A photo kept in another
+ * format (HEIC as JPEG) and a video (its poster frame, which the website's
+ * PDF has no counterpart for) are printed as the kept picture: the video
+ * with 🎬 and its length instead of its file name.
+ */
+function withMedia(messages: any[], media?: WebMedia | null) {
+  if (!media?.items.length) return { printed: messages, attachments: [] as AttachmentSource[] };
+  const byName = new Map(media.items.map((item) => [item.name, item]));
+  const attachments: AttachmentSource[] = media.items.map((item) => ({
+    name: item.file,
+    zipEntry: {
+      async: async () => new Uint8Array(await (await fetch(media.base + encodeURIComponent(item.file))).arrayBuffer()),
+    } as any,
+  }));
+  const printed = messages.map((message) => {
+    const name: string | undefined = message.attachment?.fileName;
+    const item = name ? byName.get(name) : undefined;
+    if (!item || item.file === item.name || item.kind === "voice") return message;
+    const text: string = message.message || "";
+    const onlyTheFile = isAttachmentLine(text, name!);
+    const video = item.kind === "video" ? `🎬${item.duration ? ` ${clock(item.duration)}` : ""}` : "";
+    return {
+      ...message,
+      attachment: { ...message.attachment, fileName: item.file },
+      message: onlyTheFile ? video : [video, text].filter(Boolean).join(" "),
+    };
+  });
+  return { printed, attachments };
 }
 
 /**
@@ -40,6 +102,11 @@ export function pdfOptions({ chat, participants }: PdfChat, chosen: Partial<Chat
 
 export function filtered({ chat, participants }: PdfChat, options: ChatViewOptions) {
   return filterChatMessages(chat.chatObject, options, participants);
+}
+
+/** The same, of the messages as exported (for the analysis pages). */
+export function filteredExported({ messages, participants }: PdfChat, options: ChatViewOptions) {
+  return filterChatMessages(messages, options, participants);
 }
 
 /** The printed labels, as ChatPdfTool.vue's labels(); no outro page (see pdf.ts). */

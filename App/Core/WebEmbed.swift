@@ -57,7 +57,9 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     // MARK: PDF
 
     /// The chat as a PDF, made by the web's `renderChatViewPdf`.
-    func renderPDF(text: String, title: String, options: [String: Any], fullAccess: Bool) async throws -> URL {
+    /// `media` is `LoadedChat.webMedia`: the photos, video posters and voice
+    /// messages kept with the chat, which the pages show.
+    func renderPDF(text: String, title: String, options: [String: Any], media: [String: Any], fullAccess: Bool) async throws -> URL {
         try await render(
             "return await window.WhatsAnalyzePDF.render(request)",
             request: [
@@ -65,6 +67,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 "title": title,
                 "locale": Self.locale,
                 "options": options,
+                "media": media,
                 "fullAccess": fullAccess,
             ],
             fileName: Self.fileName(for: title)
@@ -188,7 +191,10 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     /// A web view setup that serves the bundled pages and nothing else.
     static func configuration(root: URL, handler: WKScriptMessageHandler, messages: [String]) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(BundleSchemeHandler(root: root), forURLScheme: scheme)
+        configuration.setURLSchemeHandler(
+            BundleSchemeHandler(root: root, mediaRoot: AppGroup.library.mediaRoot),
+            forURLScheme: scheme
+        )
         for name in messages {
             configuration.userContentController.add(handler, name: name)
         }
@@ -206,26 +212,35 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 }
 
-/// Serves the files of the bundled `WebEmbed` folder to the web view.
+/// Serves the files of the bundled `WebEmbed` folder to the web view, and
+/// under `/media/<chat id>/` the media kept with a saved chat.
 @MainActor
 final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
     let root: URL
+    let mediaRoot: URL?
 
-    init(root: URL) {
+    init(root: URL, mediaRoot: URL? = nil) {
         self.root = root
+        self.mediaRoot = mediaRoot
     }
 
     private static let types = [
         "html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css",
         "json": "application/json", "ttf": "font/ttf", "woff2": "font/woff2", "png": "image/png",
-        "jpg": "image/jpeg", "svg": "image/svg+xml", "mp3": "audio/mpeg",
+        "jpg": "image/jpeg", "jpeg": "image/jpeg", "svg": "image/svg+xml", "mp3": "audio/mpeg",
+        "opus": "audio/ogg", "ogg": "audio/ogg", "m4a": "audio/mp4",
     ]
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url else { return }
-        let file = root.appendingPathComponent(url.path)
+        let path = url.path
+        let (folder, file): (URL, URL) = if let mediaRoot, path.hasPrefix("/media/") {
+            (mediaRoot, mediaRoot.appendingPathComponent(String(path.dropFirst("/media/".count))))
+        } else {
+            (root, root.appendingPathComponent(path))
+        }
         // Nothing outside the folder, whatever the path says.
-        guard file.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path),
+        guard file.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/"),
               let data = try? Data(contentsOf: file) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return

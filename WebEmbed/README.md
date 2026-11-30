@@ -19,6 +19,16 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   shows it), redrawn on every choice in the app's PDF screen
   (`App/Features/PDF/PDFToolView.swift`). `src/pdfChat.ts` holds what the PDF
   and the preview both work out around the PDF code (options, labels).
+- `ai.html` — the site's AI chat analysis on the device
+  (`App/Features/AI/AIView.swift`): the ask form of
+  `pages/tools/ai-chat-analyzer.vue` (copied by hand into `src/AiApp.vue`,
+  marked), `analyzeLocally` and `AiReport.vue`. The site's model worker is
+  replaced (`src/ai.ts`) by Apple's on-device model, answering the same
+  chat-style requests through the `llm` message (`OnDeviceModel.swift`).
+- Media: the photos, video posters and voice messages the app keeps with a
+  chat are served at `wa-embed://app/media/<chat id>/` and handed to the PDF
+  code as attachments read on demand (`src/pdfChat.ts`). A video, which the
+  site's PDF only names, is printed as its poster frame with 🎬 and its length.
 - `tools.html` — one of the site's tool pages (`pages/tools/*.vue`: message
   counter, word counter, heatmap, inactivity, losing interest, always texting
   first), verbatim, showing its results for the app's chat

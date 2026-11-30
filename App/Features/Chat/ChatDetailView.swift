@@ -64,11 +64,16 @@ struct ChatDetailView: View {
             .buttonStyle(.plain)
             .disabled(loaded == nil)
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 NavigationLink {
                     if let loaded { PDFToolView(loaded: loaded) }
                 } label: {
                     ActionCard(title: "PDF", text: "Chat book or court transcript", systemImage: "doc.richtext", tint: Color(hex: "#34d399"))
+                }
+                NavigationLink {
+                    if let loaded { AIView(loaded: loaded) }
+                } label: {
+                    ActionCard(title: "AI reading", text: "What the AI sees, on this iPhone", systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
                 }
                 NavigationLink {
                     if let loaded { ToolsView(loaded: loaded) }
@@ -109,8 +114,14 @@ private struct ChatHeader: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
                     .lineLimit(2)
-                if let range = chat.dateRange {
-                    Text(range)
+                if let media = chat.mediaSummary {
+                    Text(media)
+                        .font(.caption)
+                        .foregroundStyle(Theme.inkMuted)
+                        .lineLimit(2)
+                }
+                if let details = chat.rangeAndSize {
+                    Text(details)
                         .font(.caption)
                         .foregroundStyle(Theme.inkFaint)
                 }
@@ -168,14 +179,16 @@ private struct ActionCard: View {
                 .frame(width: 36, height: 36)
                 .background(tint.opacity(0.14), in: .rect(cornerRadius: Theme.radiusSmall))
             Text(title)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(text)
-                .font(.caption)
+                .font(.caption2)
                 .foregroundStyle(Theme.inkMuted)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(3, reservesSpace: true)
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))

@@ -2,7 +2,7 @@
  * Stand-ins for what Nuxt provides on the website, for the web code running
  * in the app. Auto-imported by vite.config.js, as Nuxt auto-imports them.
  */
-import { defineComponent, h, ref, type Ref } from "vue";
+import { computed, defineComponent, h, ref, type Ref } from "vue";
 
 /** The site's own URL, where the web code builds links or card footers. */
 export const SITE = "https://whatsanalyze.com";
@@ -16,6 +16,13 @@ export const navigateTo = async (_target: unknown) => {
 };
 
 export const useHead = () => {};
+
+/**
+ * The website's subscribe page, which the AI report links to from a free
+ * cloud preview's locked parts. The app makes no previews (its readings are
+ * whole, on the device), so the link is never shown.
+ */
+export const useSubscribeLink = () => computed(() => `${SITE}/subscribe`);
 
 /** Nuxt's shared state by key (useSharedChat on the tool pages). */
 const states = new Map<string, Ref<unknown>>();
