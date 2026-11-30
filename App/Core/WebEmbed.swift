@@ -15,7 +15,7 @@ import WebKit
 @MainActor
 final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     static let shared = WebEmbed()
-    static let scheme = "wa-embed"
+    nonisolated static let scheme = "wa-embed"
 
     enum Failure: LocalizedError {
         case missingBundle
