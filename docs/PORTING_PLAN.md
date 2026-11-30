@@ -34,7 +34,7 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) |
 | `utils/pdf/*` (`renderChatViewPdf`) | `pdf.html` in a hidden web view (`WebEmbed.swift`) | ✅ web code · no outro page selling the PDF |
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, live preview |
-| `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | — | ⏳ the app's PDF draws its own analysis pages instead |
+| `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | — | ❌ the share extension keeps only the chat text |
 | `whatsapp-chat-parser` 4.0.2 `parseString` | `ChatKit/Parsing/WhatsAppParser.swift` | ✅ for the library (names, counts, dates); the web code parses again itself |
 | `utils/chatFingerprint.ts` | `Chat.fingerprint` | ✅ (djb2, same seed) |
@@ -77,9 +77,7 @@ show is decided by the web code (`designForAccess`), as on the website.
 
 ## Next
 
-1. **PDF parity:** the missing options above, a live preview, and the
-   analysis cards as pictures (render `analytics.html` offscreen and pass the
-   images as `AnalyticsCapture` does).
+1. **PDF parity:** the missing options above and a live preview.
 2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
    i18n), so the app has one language.
 3. **Large chats:** measure 100k+ message exports in all three web views.

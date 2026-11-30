@@ -8,7 +8,9 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
 - `src/` — the iOS-side entry points: what the web pages do around that code
   (parse the export, labels, access rules), exposed to Swift on `window`.
 - `pdf.html` — the PDF engine, run in a hidden web view
-  (`App/Core/WebEmbed.swift`): the web's `renderChatViewPdf`.
+  (`App/Core/WebEmbed.swift`): the web's `renderChatViewPdf`, with the
+  analysis pages made of the analysis page's own cards, drawn by the web's
+  `components/pdf/AnalyticsCapture.vue` as on the website.
 - `wrapped.html` — the Wrapped story, shown full screen
   (`App/Features/Wrapped/WrappedView.swift`): the web's `StoryCarousel` and
   slides, fed by the web's own Wrapped parser.
@@ -56,6 +58,11 @@ Both blocks are marked in the files.
 - The preview's last page (it sells the PDF on the website, with a price) is
   left out: an iOS app may not point to outside purchases.
 - PDFs are written on the page instead of a Web Worker inside the app.
+- The analysis cards for the PDF are pictured one at a time (`src/pdf.ts`,
+  `captureCards`, following `AnalyticsCapture.vue`'s `cardsIn`), not as one
+  picture cut up: that one is about 2000 × 9500 px, beyond the 4096 × 4096 a
+  canvas may have in iOS WebKit. The charts are finished at once before the
+  pictures are taken, as a hidden web view may run their animation slowly.
 - The analysis has no download popup, share link, AI card or chat viewer:
   the app has its own PDF screen, and the rest needs the website.
 - Wrapped has no share links (they need the website's backend); the slide

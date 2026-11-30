@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>WhatsAnalyze PDF</title>
+    <!-- The analysis cards captured for the PDF take the page's font and ink,
+         as on the site and the app's analysis page. The PDF itself is laid
+         out in its own iframe and keeps its own fonts. -->
+    <style>
+      body {
+        margin: 0;
+        color: #1d1d1f;
+        font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+    </style>
   </head>
   <body>
     <script type="module" src="/src/pdf.ts"></script>

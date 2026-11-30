@@ -41,6 +41,7 @@ const text = await readFile(chatPath, "utf8");
 for (const [name, fullAccess, options] of [
   ["free", false, {}],
   ["full-romance", true, { style: "romance" }],
+  ["no-analysis", false, { analysis: false }],
 ]) {
   const started = Date.now();
   const base64 = await page.evaluate(
@@ -50,9 +51,16 @@ for (const [name, fullAccess, options] of [
   const bytes = Buffer.from(base64, "base64");
   await writeFile(join(outDir, `smoke-${name}.pdf`), bytes);
   const pages = (bytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
-  console.log(`${name}: ${bytes.length} bytes, ${pages} pages, ${Date.now() - started} ms`);
-  if (pages < 3) {
+  // The analysis cards come in as JPEGs (AnalyticsCapture), as on the website.
+  const cards = (bytes.toString("latin1").match(/\/DCTDecode/g) ?? []).length;
+  console.log(`${name}: ${bytes.length} bytes, ${pages} pages, ${cards} card images, ${Date.now() - started} ms`);
+  const wantsAnalysis = options.analysis !== false;
+  if (pages < (wantsAnalysis ? 3 : 2)) {
     console.error(`${name}: expected a cover, analysis and chat pages`);
+    process.exitCode = 1;
+  }
+  if (wantsAnalysis ? cards < 8 : cards > 0) {
+    console.error(`${name}: expected ${wantsAnalysis ? "the analysis cards as images" : "no card images"}, found ${cards}`);
     process.exitCode = 1;
   }
 }
