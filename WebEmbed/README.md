@@ -14,9 +14,22 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
 - `wrapped.html` — the Wrapped story, shown full screen
   (`App/Features/Wrapped/WrappedView.swift`): the web's `StoryCarousel` and
   slides, fed by the web's own Wrapped parser.
+- `tools.html` — one of the site's tool pages (`pages/tools/*.vue`: message
+  counter, word counter, heatmap, inactivity, losing interest, always texting
+  first), verbatim, showing its results for the app's chat
+  (`App/Features/Tools/ToolsView.swift`). `pdf.html` also makes the court
+  transcript (`renderCourtPdf`, the court-evidence and proof-of-relationship
+  PDF).
 - `analytics.html` — a chat's analysis (`App/Features/Analytics/AnalyticsView.swift`):
   the cards of `components/charts/Results.vue`, for the web's own `Chat`.
   Sharing a card goes to the app's share sheet.
+- `src/shims/ToolDropzone.vue`, `landing.ts`, `VIcon.ts` — the tool pages'
+  website-only parts: the upload box hands the page the app's chat (parsed
+  and analysed by the site's own code); of the landing sections only the
+  results show (those appearing once the chat is in), not the hero, examples,
+  FAQ or offers; Vuetify's `<v-icon>` becomes an inline SVG from `@mdi/js`
+  (the icons the copied files name, found at build time). `sync-web.sh` does
+  not copy what these replace (`CLOSURE_EXCEPT`).
 - `src/shims/` — stand-ins for what only the website has: Nuxt's runtime
   (`useLocalePath`, `NuxtLink`, …), analytics (none in the app) and Firestore
   share links (the app is offline). `vite.config.js` recreates Nuxt's
@@ -65,5 +78,12 @@ Both blocks are marked in the files.
   pictures are taken, as a hidden web view may run their animation slowly.
 - The analysis has no download popup, share link, AI card or chat viewer:
   the app has its own PDF screen, and the rest needs the website.
+- The tools: no AI tools (AI chat analyzer, same fight again, what to reply,
+  the coach; they need the website's backend or a downloaded model). The
+  results' AI next step and links to the website are hidden
+  (`src/ToolsApp.vue`, by the site's class names `.result__next` and
+  `.next-step`).
+- The court transcript fingerprints the export's `_chat.txt` (the app keeps
+  only the chat's text) and includes no media.
 - Wrapped has no share links (they need the website's backend); the slide
   cards' own share/save buttons still work. No site header or footer.

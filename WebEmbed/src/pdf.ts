@@ -18,6 +18,8 @@ import html2canvas from "html2canvas";
 import AnalyticsCapture from "~/components/pdf/AnalyticsCapture.vue";
 import { Chat } from "~/utils/transformChatData";
 import { renderChatViewPdf } from "~/utils/pdf/chatPdf";
+import { renderCourtPdf } from "~/utils/pdf/court";
+import { parseChatFile } from "~/composables/useChatTool";
 import { chatPdfLabels } from "~/utils/pdf/chatLabels";
 import { designForAccess, resolveStyle } from "~/utils/pdf/chatDesign";
 import { DEFAULT_CHAT_VIEW_OPTIONS, normalizeChatViewOptions } from "~/utils/pdf/chatStyles";
@@ -198,7 +200,40 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
   });
 }
 
+export interface CourtRequest {
+  /** The export's text (_chat.txt), as the app keeps it. */
+  text: string;
+  paper: "a4" | "letter";
+  /** Pro or a purchase for this chat: the whole transcript. */
+  fullAccess: boolean;
+}
+
+/**
+ * The court transcript (court-evidence and proof-of-relationship pages on
+ * the site: CourtPdfSection → PdfDownloadPopup → renderCourtPdf). The app
+ * keeps only the chat's text, never its media, so the fingerprint is of the
+ * export's _chat.txt (which a recipient checks in the .zip with
+ * `shasum -a 256 _chat.txt`) and no attachments are hashed.
+ */
+async function renderCourtBlob(request: CourtRequest): Promise<Blob> {
+  const file = new File([request.text], "_chat.txt", { type: "text/plain" });
+  const { messages, source } = await parseChatFile(file);
+  return renderCourtPdf({
+    chat: new Chat(messages),
+    attachments: [],
+    isSample: !request.fullAccess,
+    source,
+    onProgress: progress,
+    paper: request.paper,
+  });
+}
+
 const api = {
+  /** The court transcript, as base64. */
+  async renderCourt(request: CourtRequest): Promise<string> {
+    return blobToBase64(await renderCourtBlob(request));
+  },
+  renderCourtBlob,
   /** Resolves to the PDF as base64. */
   async render(request: RenderRequest): Promise<string> {
     return blobToBase64(await renderBlob(request));

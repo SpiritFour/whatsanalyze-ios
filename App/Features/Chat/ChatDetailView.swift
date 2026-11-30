@@ -1,8 +1,8 @@
 import ChatKit
 import SwiftUI
 
-/// A saved chat: its analytics, with the PDF tool and Wrapped one tap away
-/// in the bottom bar.
+/// A saved chat: its analytics, with the PDF tool, the other tools and
+/// Wrapped one tap away in the bottom bar.
 struct ChatDetailView: View {
     let id: UUID
 
@@ -26,6 +26,14 @@ struct ChatDetailView: View {
                             PDFToolView(loaded: loaded)
                         } label: {
                             Label("PDF", systemImage: "doc.richtext")
+                                .labelStyle(.titleAndIcon)
+                        }
+                    }
+                    ToolbarItem(placement: .bottomBar) {
+                        NavigationLink {
+                            ToolsView(loaded: loaded)
+                        } label: {
+                            Label("Tools", systemImage: "square.grid.2x2")
                                 .labelStyle(.titleAndIcon)
                         }
                     }

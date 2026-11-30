@@ -64,6 +64,16 @@ for (const [name, fullAccess, options] of [
     process.exitCode = 1;
   }
 }
+// The court transcript (court evidence / proof of relationship).
+for (const [name, fullAccess] of [["court-free", false], ["court-full", true]]) {
+  const base64 = await page.evaluate((request) => window.WhatsAnalyzePDF.renderCourt(request), { text, paper: "letter", fullAccess });
+  const bytes = Buffer.from(base64, "base64");
+  await writeFile(join(outDir, `smoke-${name}.pdf`), bytes);
+  const pages = (bytes.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  console.log(`${name}: ${bytes.length} bytes, ${pages} pages`);
+  if (pages < 2) process.exitCode = 1;
+}
+
 // Wrapped: the web's story for the same chat, at iPhone size.
 const phone = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 });
 phone.on("pageerror", (e) => {
@@ -110,6 +120,28 @@ if (cards < 8 || charts < 5) process.exitCode = 1;
 if (process.env.SHOTS) {
   await results.waitForTimeout(1500);
   await results.screenshot({ path: join(outDir, "smoke-analytics.png"), fullPage: true });
+}
+
+// Tools: each of the site's tool pages for the same chat, at iPhone size.
+for (const tool of ["message-counter", "word-counter", "chat-heatmap", "inactivity", "losing-interest", "always-texting-first"]) {
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
+  const problems = [];
+  view.on("pageerror", (e) => problems.push(e.message));
+  view.on("console", (m) => (m.type() === "error" || m.text().startsWith("v-icon")) && problems.push(m.text()));
+  await view.addInitScript(() => {
+    window.rendered = false;
+    window.webkit = { messageHandlers: { ready: { postMessage() {} }, rendered: { postMessage() { window.rendered = true; } } } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/tools.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeTools);
+  await view.evaluate((request) => window.WhatsAnalyzeTools.show(request), { tool, text, locale: "en" });
+  await view.waitForFunction(() => window.rendered);
+  const sections = await view.locator(".landing-section").count();
+  const hidden = await view.locator(".result__next:visible, .next-step:visible, .landing-hero:visible").count();
+  console.log(`tool ${tool}: ${sections} result section(s)${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
+  if (sections < 1 || hidden > 0 || problems.length) process.exitCode = 1;
+  if (process.env.SHOTS) await view.screenshot({ path: join(outDir, `smoke-tool-${tool}.png`), fullPage: true });
+  await view.close();
 }
 
 await browser.close();

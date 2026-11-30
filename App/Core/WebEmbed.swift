@@ -56,36 +56,50 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     /// The chat as a PDF, made by the web's `renderChatViewPdf`.
     func renderPDF(text: String, title: String, options: [String: Any], fullAccess: Bool) async throws -> URL {
+        try await render(
+            "return await window.WhatsAnalyzePDF.render(request)",
+            request: [
+                "text": text,
+                "title": title,
+                "locale": Self.locale,
+                "options": options,
+                "fullAccess": fullAccess,
+            ],
+            fileName: Self.fileName(for: title)
+        )
+    }
+
+    /// The court transcript (the site's court-evidence and
+    /// proof-of-relationship PDF), made by the web's `renderCourtPdf`.
+    func renderCourtPDF(text: String, title: String, letter: Bool, fullAccess: Bool) async throws -> URL {
+        try await render(
+            "return await window.WhatsAnalyzePDF.renderCourt(request)",
+            request: ["text": text, "paper": letter ? "letter" : "a4", "fullAccess": fullAccess],
+            fileName: Self.fileName(for: title, prefix: "WhatsApp Court Transcript")
+        )
+    }
+
+    /// Runs one of the page's render functions; the PDF comes back as base64.
+    private func render(_ script: String, request: [String: Any], fileName: String) async throws -> URL {
         let webView = try await page("pdf.html")
-        let request: [String: Any] = [
-            "text": text,
-            "title": title,
-            "locale": Self.locale,
-            "options": options,
-            "fullAccess": fullAccess,
-        ]
         let result: Any?
         do {
-            result = try await webView.callAsyncJavaScript(
-                "return await window.WhatsAnalyzePDF.render(request)",
-                arguments: ["request": request],
-                contentWorld: .page
-            )
+            result = try await webView.callAsyncJavaScript(script, arguments: ["request": request], contentWorld: .page)
         } catch {
             if self.webView === webView { tearDown() }
             throw error
         }
         guard let base64 = result as? String, let data = Data(base64Encoded: base64) else { throw Failure.badResult }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(Self.fileName(for: title))
+            .appendingPathComponent(fileName)
             .appendingPathExtension("pdf")
         try data.write(to: url, options: .atomic)
         return url
     }
 
-    static func fileName(for title: String) -> String {
+    static func fileName(for title: String, prefix: String = "WhatsApp Chat") -> String {
         let cleaned = title.components(separatedBy: CharacterSet(charactersIn: "/\\?%*|\"<>:")).joined()
-        return cleaned.isEmpty ? "WhatsApp Chat" : "WhatsApp Chat - \(cleaned)"
+        return cleaned.isEmpty ? prefix : "\(prefix) - \(cleaned)"
     }
 
     // MARK: Hidden page

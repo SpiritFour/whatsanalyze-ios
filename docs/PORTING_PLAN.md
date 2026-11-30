@@ -1,10 +1,11 @@
 # Porting plan: whatsanalyze.com → native iOS
 
-Scope for the first releases: **Analytics**, the **Chat-to-PDF tool** and
-**Wrapped**, plus a library of saved chats and WhatsApp's share sheet. AI
-coach/readings, the situation tools (losing interest, what to reply, …), the
-court-evidence PDF, share links and the Firebase/Stripe backend stay web-only
-for now.
+Scope: **Analytics**, the **Chat-to-PDF tool**, **Wrapped** and the
+**tools that work on the device** (counters, heatmap, inactivity, losing
+interest, always texting first, the court transcript), plus a library of saved
+chats and WhatsApp's share sheet. The AI tools (AI chat analyzer, same fight
+again, what to reply, the coach and readings), share links and the
+Firebase/Stripe backend stay web-only for now.
 
 Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
@@ -33,6 +34,9 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `components/charts/Results.vue` + cards | `analytics.html` in `AnalyticsView` | ✅ web code · no download popup, share link, AI card or chat viewer |
 | `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) |
 | `utils/pdf/*` (`renderChatViewPdf`) | `pdf.html` in a hidden web view (`WebEmbed.swift`) | ✅ web code · no outro page selling the PDF |
+| `pages/tools/{message-counter,word-counter,chat-heatmap,inactivity,losing-interest,always-texting-first}.vue` | `tools.html` in `ToolsView` | ✅ the pages verbatim, results only (hero, examples, FAQ, AI offers hidden) |
+| `components/tools/CourtPdfSection.vue` (court evidence, proof of relationship) | `renderCourt` in `pdf.html`, `CourtPDFView` | ✅ A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media |
+| AI tools (`ai-chat-analyzer`, `same-fight-again`, `what-to-reply`, coach) | — | ❌ need the website's backend (Stripe-only) or a 1–2 GB local model |
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, live preview |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | — | ❌ the share extension keeps only the chat text |
@@ -51,7 +55,8 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | --- | --- | --- | --- |
 | Analytics (all cards) | ✅ | ✅ | ✅ |
 | Chat PDF, first 100 messages, free looks, analysis pages | ✅ | ✅ | ✅ |
-| Chat PDF, whole chat | — | ✅ that chat | ✅ |
+| Tools (counters, heatmap, inactivity, losing interest, texting first) | ✅ | ✅ | ✅ |
+| Chat PDF, whole chat; court transcript, whole | — | ✅ that chat | ✅ |
 | PDF Pro design (Pro looks, fonts, book layout, cover title, dedication) | preview only | ✅ that chat | ✅ |
 | Wrapped | 3 different chats in total (replays free) | — | unlimited |
 

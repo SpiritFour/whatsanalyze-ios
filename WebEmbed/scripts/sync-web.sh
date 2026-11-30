@@ -10,13 +10,27 @@ set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 web=$(cd "${1:-$here/../../whatsanalyze}" && pwd)
 
+# Tools: the tool pages themselves, shown for the app's chat (tools.html).
+# Not the AI tools (they need the website's backend or a downloaded model).
+tools="pages/tools/message-counter.vue pages/tools/word-counter.vue pages/tools/chat-heatmap.vue \
+pages/tools/inactivity.vue pages/tools/losing-interest.vue pages/tools/always-texting-first.vue"
+
+# What the app replaces with its own stand-ins (src/shims, vite.config.js):
+# the website's upload box and its landing-page sections, the AI report and
+# the library offer. Not copied, and neither is what only they import.
+export CLOSURE_EXCEPT="components/tools/ToolDropzone.vue components/ai/AiReport.vue \
+components/library/LibraryOffer.vue utils/ai/report.ts \
+components/landing/LandingHero.vue components/landing/LandingCards.vue components/landing/LandingSteps.vue \
+components/landing/LandingFaq.vue components/landing/LandingCta.vue components/landing/LandingButton.vue \
+components/landing/LandingQuotes.vue components/landing/LandingDocMock.vue"
+
 # PDF: what ChatPdfTool.vue uses, with the analysis cards it captures
 # (components/pdf/AnalyticsCapture.vue). Wrapped: the story player and its slides
 # (what pages/wrapped/results.vue mounts), the parser and the stores.
 # Analytics: the cards components/charts/Results.vue shows (it is copied too,
 # as the reference for src/AnalyticsApp.vue, but not followed: its download,
 # AI and chat-viewer parts are website only).
-entries="utils/pdf/chatPdf.ts components/pdf/AnalyticsCapture.vue utils/pdf/chatLabels.ts utils/pdf/chatDesign.ts utils/pdf/chatStyles.ts \
+entries="utils/pdf/chatPdf.ts utils/pdf/court.ts components/pdf/AnalyticsCapture.vue utils/pdf/chatLabels.ts utils/pdf/chatDesign.ts utils/pdf/chatStyles.ts \
 utils/transformChatData.js utils/systemMessages.js utils/translations.js utils/wrapped/translations.js utils/pricing.ts \
 components/wrapped/StoryCarousel.vue $(cd "$web" && ls components/wrapped/Stories/*.vue) \
 utils/wrapped/parsing/index.ts stores/wrapped/stats.ts composables/useWrappedStory.ts utils/wrapped/story.ts \
@@ -24,7 +38,8 @@ components/charts/Card.vue components/charts/LineChart.vue components/charts/Tex
 components/highlights/Section.vue components/charts/FunFacts.vue components/GroupOthers.vue \
 components/charts/DonughtChart.vue components/charts/BarChart.vue components/charts/RadarChart.vue \
 components/charts/WordCloud.vue components/charts/EmojiCloud.vue components/Share.vue \
-assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs"
+assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs \
+$tools"
 
 rm -rf "$here/web"
 mkdir -p "$here/web"

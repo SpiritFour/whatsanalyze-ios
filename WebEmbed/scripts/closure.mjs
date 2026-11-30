@@ -1,5 +1,9 @@
 import fs from "fs"; import path from "path";
 const root = process.argv[2]; const entries = process.argv.slice(3);
+// Files the app replaces with its own stand-ins (src/shims): not followed,
+// so what only they import (the website's upload box, landing sections) is
+// not copied either. Space-separated paths, as in sync-web.sh.
+const except = new Set((process.env.CLOSURE_EXCEPT ?? "").split(/\s+/).filter(Boolean).map((f) => path.join(root, f)));
 const seen = new Set(); const external = new Set(); const assets = new Set();
 const exts = ["", ".ts", ".js", ".vue", "/index.ts", "/index.js"];
 function resolve(spec) {
@@ -27,7 +31,7 @@ function indexComponents(dir, prefix = []) {
 indexComponents("components");
 
 function visit(file) {
-  if (seen.has(file)) return; seen.add(file);
+  if (seen.has(file) || except.has(file)) return; seen.add(file);
   const src = fs.readFileSync(file, "utf8");
   // Files from the site's static/ folder, referenced by absolute path.
   for (const m of src.matchAll(/["'(`]\/([\w./-]+\.(?:png|jpe?g|svg|webp|gif|mp3|json))/g)) {

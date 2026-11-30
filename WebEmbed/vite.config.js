@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
@@ -25,6 +25,53 @@ const nuxtComponents = new Map();
   }
 })(resolve(web, "components"), []);
 
+/** Every "mdi-…" icon name in the copied web files, for src/shims/VIcon.ts. */
+function mdiIcons() {
+  const id = "virtual:mdi-icons";
+  const names = new Set();
+  (function scan(dir) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const file = join(dir, entry.name);
+      if (entry.isDirectory()) scan(file);
+      else if (/\.(vue|ts|js)$/.test(entry.name) && statSync(file).size < 2_000_000) {
+        for (const m of readFileSync(file, "utf8").matchAll(/\bmdi-[a-z0-9]+(?:-[a-z0-9]+)*/g)) names.add(m[0]);
+      }
+    }
+  })(web);
+  const camel = (name) => name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+  return {
+    name: "mdi-icons",
+    resolveId: (source) => (source === id ? `\0${id}` : undefined),
+    async load(resolved) {
+      if (resolved !== `\0${id}`) return undefined;
+      const mdi = await import("@mdi/js");
+      const known = [...names].filter((name) => mdi[camel(name)]);
+      return `import { ${known.map(camel).join(", ")} } from "@mdi/js";\nexport default { ${known
+        .map((name) => `"${name}": ${camel(name)}`)
+        .join(", ")} };`;
+    },
+  };
+}
+
+/**
+ * Stand-ins for the parts of the site's tool pages the app does not show,
+ * by component name (src/shims/landing.ts).
+ */
+const landing = resolve(shims, "landing.ts");
+const toolStandIns = {
+  LandingSection: "LandingSection",
+  LandingHero: "LandingHero",
+  LandingCards: "Nothing",
+  LandingSteps: "Nothing",
+  LandingFaq: "Nothing",
+  LandingCta: "Nothing",
+  LandingButton: "Nothing",
+  LandingQuotes: "Nothing",
+  LandingDocMock: "Nothing",
+  LibraryOffer: "Nothing",
+  AiReport: "Nothing",
+};
+
 /**
  * Builds the pages the iOS app shows in its web view into
  * ../App/Resources/WebEmbed. `~` points at web/, the verbatim copy of the
@@ -43,6 +90,10 @@ export default defineConfig({
       // Stand-ins first: the app sends no analytics and has no share links.
       { find: /^~\/composables\/useAnalytics(\.ts)?$/, replacement: resolve(shims, "analytics.ts") },
       { find: /^~\/utils\/wrapped\/sharing\/firestore(\.ts)?$/, replacement: resolve(shims, "firestore.ts") },
+      // Tool pages: the app hands them its chat, and shows no AI or library offers.
+      { find: /^~\/components\/tools\/ToolDropzone\.vue$/, replacement: resolve(shims, "ToolDropzone.vue") },
+      { find: /^~\/components\/(ai\/AiReport|library\/LibraryOffer)\.vue$/, replacement: resolve(shims, "Nothing.vue") },
+      { find: /^~\/utils\/ai\/report(\.ts)?$/, replacement: resolve(shims, "aiReport.ts") },
       { find: /^~\//, replacement: `${web}/` },
       { find: /^#i18n$/, replacement: "vue-i18n" },
     ],
@@ -53,6 +104,7 @@ export default defineConfig({
     "import.meta.dev": "false",
   },
   plugins: [
+    mdiIcons(),
     vue(),
     // What Nuxt auto-imports on the site.
     AutoImport({
@@ -68,8 +120,10 @@ export default defineConfig({
             "useHead",
             "useSeoMeta",
             "piniaPluginPersistedstate",
+            "useState",
           ],
         },
+        { [resolve(web, "composables/useToolPage.ts")]: ["useToolBreadcrumbs", "useToolSchema", "useBreadcrumbSchema"] },
         { [resolve(web, "stores/wrapped/stats.ts")]: ["useStatsStore"] },
         { [resolve(web, "stores/wrapped/userDataStore.ts")]: ["useUserDataStore"] },
       ],
@@ -83,6 +137,8 @@ export default defineConfig({
       dts: false,
       resolvers: [
         (name) => (name === "NuxtLink" || name === "ClientOnly" ? { name, from: resolve(shims, "nuxt.ts") } : undefined),
+        (name) => (name === "VIcon" ? { name: "default", from: resolve(shims, "VIcon.ts") } : undefined),
+        (name) => (toolStandIns[name] ? { name: toolStandIns[name], from: landing } : undefined),
         (name) => {
           const file = nuxtComponents.get(name.replace(/^Lazy(?=[A-Z])/, ""));
           return file ? { name: "default", from: file } : undefined;
@@ -90,6 +146,12 @@ export default defineConfig({
       ],
     }),
   ],
+  // As nuxt.config.js: the theme's variables and mixins in every component's SCSS.
+  css: {
+    preprocessorOptions: {
+      scss: { additionalData: `@use "${web}/assets/_theme-variables.scss" as *;\n` },
+    },
+  },
   build: {
     outDir: resolve(here, "../App/Resources/WebEmbed"),
     emptyOutDir: true,
@@ -101,6 +163,7 @@ export default defineConfig({
         pdf: resolve(here, "pdf.html"),
         wrapped: resolve(here, "wrapped.html"),
         analytics: resolve(here, "analytics.html"),
+        tools: resolve(here, "tools.html"),
       },
     },
   },

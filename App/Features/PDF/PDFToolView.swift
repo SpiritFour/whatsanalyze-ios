@@ -209,7 +209,8 @@ private struct StyleSwatch: View {
     }
 }
 
-private struct PDFPreview: View {
+/// A made PDF, with the share button.
+struct PDFPreview: View {
     let url: URL
 
     var body: some View {

@@ -2,7 +2,7 @@
  * Stand-ins for what Nuxt provides on the website, for the web code running
  * in the app. Auto-imported by vite.config.js, as Nuxt auto-imports them.
  */
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref, type Ref } from "vue";
 
 /** The site's own URL, where the web code builds links or card footers. */
 export const SITE = "https://whatsanalyze.com";
@@ -16,6 +16,13 @@ export const navigateTo = async (_target: unknown) => {
 };
 
 export const useHead = () => {};
+
+/** Nuxt's shared state by key (useSharedChat on the tool pages). */
+const states = new Map<string, Ref<unknown>>();
+export function useState<T>(key: string, init?: () => T): Ref<T> {
+  if (!states.has(key)) states.set(key, ref(init ? init() : undefined));
+  return states.get(key) as Ref<T>;
+}
 export const useSeoMeta = () => {};
 
 /** Persisting state belongs to the app, not to the web view. */
