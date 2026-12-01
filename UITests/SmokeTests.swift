@@ -5,16 +5,15 @@ import XCTest
 /// is attached as a screenshot (`scripts/sim.sh test` exports them), so a
 /// reviewer — or an agent — can look at what the app showed, not only at
 /// whether it got there.
+// XCUITest's API is main-actor isolated in Swift 6.
+@MainActor
 final class SmokeTests: XCTestCase {
     private var app: XCUIApplication!
 
-    override func setUp() {
+    func testSampleChatTour() {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launch()
-    }
-
-    func testSampleChatTour() {
         addSampleChat()
 
         // Adding a chat opens it. From the menu (chats already there) it
@@ -56,10 +55,20 @@ final class SmokeTests: XCTestCase {
         )
         sleep(2) // the products load from StoreKit
         snapshot("5-paywall")
-        app.buttons["Close"].firstMatch.tap()
+        // Two buttons say "Close": the paywall's (top left) and the story's
+        // own, under the sheet. Tapping the wrong one leaves the paywall up
+        // while everything below still "exists", so check it really went.
+        let paywall = app.staticTexts["WhatsAnalyze Pro"]
+        let closes = app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex
+        closes.filter { $0.isHittable }.min { $0.frame.minX < $1.frame.minX }?.tap()
+        if !paywall.waitForNonExistence(timeout: 5) {
+            paywall.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(paywall.waitForNonExistence(timeout: 10), "the paywall did not close")
 
         XCTAssertTrue(unwrap.waitForExistence(timeout: 15))
         unwrap.tap()
+        XCTAssertTrue(unwrap.waitForNonExistence(timeout: 15), "the story did not start")
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30), "no Wrapped story")
         sleep(4)
         snapshot("6-wrapped-story")
