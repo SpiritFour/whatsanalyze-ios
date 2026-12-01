@@ -16,16 +16,19 @@ final class SmokeTests: XCTestCase {
 
     func testSampleChatTour() {
         addSampleChat()
-        snapshot("1-library")
 
-        // The chat just added is the newest, at the top.
-        let row = app.cells.firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no chat in the library")
-        row.tap()
+        // Adding a chat opens it. From the menu (chats already there) it
+        // may land in the library instead: then open the newest, at the top.
+        let pdf = button(startingWith: "PDF")
+        if !pdf.waitForExistence(timeout: 30) {
+            let row = app.cells.firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the sample chat was not added")
+            row.tap()
+            XCTAssertTrue(pdf.waitForExistence(timeout: 30), "no PDF card")
+        }
+        snapshot("1-chat-opened")
 
         // The action cards are enabled once the chat has loaded.
-        let pdf = button(startingWith: "PDF")
-        XCTAssertTrue(pdf.waitForExistence(timeout: 30), "no PDF card")
         waitUntil(pdf.isEnabled, timeout: 60, "the chat to load")
         sleep(3) // the web view draws its charts
         snapshot("2-analysis")
@@ -53,7 +56,7 @@ final class SmokeTests: XCTestCase {
         )
         sleep(2) // the products load from StoreKit
         snapshot("5-paywall")
-        app.buttons["Close"].tap()
+        app.buttons["Close"].firstMatch.tap()
 
         XCTAssertTrue(unwrap.waitForExistence(timeout: 15))
         unwrap.tap()
