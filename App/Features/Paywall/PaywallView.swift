@@ -59,6 +59,10 @@ struct PaywallView: View {
                 dismiss()
             }
         }
+        // Pro arrived another way (restored, or bought on another device).
+        .onChange(of: store.access.isPro) { _, isPro in
+            if isPro { dismiss() }
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }

@@ -82,6 +82,10 @@ struct PDFToolView: View {
             }
             .preferredColorScheme(.light)
         }
+        // Bought or restored from the paywall: nothing left to offer.
+        .onChange(of: fullAccess) { _, full in
+            if full { showingPaywall = false }
+        }
         .alert("Couldn't create the PDF", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -121,7 +125,7 @@ struct PDFToolView: View {
                         Button {
                             options.choose(style.id)
                         } label: {
-                            StyleSwatch(style: style, selected: options.style == style.id)
+                            StyleSwatch(style: style, selected: options.style == style.id, marksPro: !fullAccess)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(style.displayName)
@@ -143,18 +147,20 @@ struct PDFToolView: View {
             }
         }
 
-        Section("Pro design") {
+        Section {
             Picker(selection: $options.font) {
                 Text("Standard").tag(ChatPDFOptions.Font.default)
                 Text("Book").tag(ChatPDFOptions.Font.serif)
                 Text("Rounded").tag(ChatPDFOptions.Font.rounded)
                 Text("Typewriter").tag(ChatPDFOptions.Font.typewriter)
             } label: {
-                ProLabel("Font")
+                ProLabel("Font", marksPro: !fullAccess)
             }
-            Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month") }
+            Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month", marksPro: !fullAccess) }
             TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
             TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
+        } header: {
+            Text(fullAccess ? LocalizedStringKey("Design") : LocalizedStringKey("Pro design"))
         }
 
         Section("Content") {
@@ -190,7 +196,11 @@ struct PDFToolView: View {
                 Text("US Letter").tag(true)
             }
         } footer: {
-            Text("The free transcript is a preview of the first \(ChatPDFOptions.sampleCount) messages, marked as not for submission. The app keeps only the chat's text, so photos and other media are named but not included or fingerprinted.")
+            if fullAccess {
+                Text("The app keeps only the chat's text, so photos and other media are named but not included or fingerprinted.")
+            } else {
+                Text("The free transcript is a preview of the first \(ChatPDFOptions.sampleCount) messages, marked as not for submission. The app keeps only the chat's text, so photos and other media are named but not included or fingerprinted.")
+            }
         }
     }
 
@@ -313,34 +323,30 @@ struct PDFToolView: View {
     }
 }
 
-/// A label with the PRO chip, as the web marks Pro choices.
+/// A label with the PRO chip, as the web marks Pro choices; plain once
+/// they are paid for.
 private struct ProLabel: View {
     let title: LocalizedStringKey
+    let marksPro: Bool
 
-    init(_ title: LocalizedStringKey) { self.title = title }
+    init(_ title: LocalizedStringKey, marksPro: Bool) {
+        self.title = title
+        self.marksPro = marksPro
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             Text(title)
-            ProChip()
+            if marksPro { ProChip() }
         }
-    }
-}
-
-private struct ProChip: View {
-    var body: some View {
-        Text("PRO")
-            .font(.caption2.bold())
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Theme.accent, in: .capsule)
-            .foregroundStyle(.white)
     }
 }
 
 private struct StyleSwatch: View {
     let style: ChatPDFStyle
     let selected: Bool
+    /// Pro looks carry the chip until they are paid for.
+    let marksPro: Bool
 
     var body: some View {
         VStack(spacing: 6) {
@@ -363,7 +369,7 @@ private struct StyleSwatch: View {
                         RoundedRectangle(cornerRadius: 10)
                             .strokeBorder(selected ? Theme.accent : Color.secondary.opacity(0.3), lineWidth: selected ? 3 : 1)
                     }
-                if style.isPro {
+                if style.isPro, marksPro {
                     ProChip().offset(x: 6, y: -6)
                 }
             }

@@ -17,6 +17,15 @@ enum ProductID {
     static let all = subscriptions + [chatPDF]
 }
 
+/// The active Pro subscription, for Settings.
+struct ProSubscription: Equatable {
+    var productID: String
+    /// When the current period ends.
+    var expirationDate: Date?
+    /// False once cancelled: Pro then ends at `expirationDate`. Nil when unknown.
+    var willAutoRenew: Bool?
+}
+
 /// StoreKit 2: what is for sale and what the user owns, turned into the
 /// `AccessState` the rest of the app asks.
 ///
@@ -30,6 +39,7 @@ enum ProductID {
 final class Store {
     private(set) var products: [Product] = []
     private(set) var access = AccessState()
+    private(set) var subscription: ProSubscription?
     private var listener: Task<Void, Never>?
 
     private let defaults = UserDefaults.standard
@@ -37,9 +47,13 @@ final class Store {
         static let unlockedChats = "store.unlockedChats"
         static let pendingChat = "store.pendingChatFingerprint"
         static let wrappedChats = "access.wrappedChats"
+        static let isPro = "store.isPro"
     }
 
     init() {
+        // The last known Pro status, so a subscriber sees no free limits or
+        // offers while StoreKit is still being asked (`start`).
+        access.isPro = defaults.bool(forKey: Key.isPro)
         access.unlockedChats = Set(defaults.stringArray(forKey: Key.unlockedChats) ?? [])
         access.wrappedChats = Set(defaults.stringArray(forKey: Key.wrappedChats) ?? [])
     }
@@ -52,7 +66,14 @@ final class Store {
                 }
             }
         }
-        await loadProducts()
+        await refresh()
+    }
+
+    /// Products (if they didn't load before) and entitlements: at launch and
+    /// whenever the app comes back, so a subscription that renewed, ended or
+    /// was refunded meanwhile shows.
+    func refresh() async {
+        if products.isEmpty { await loadProducts() }
         await refreshEntitlements()
     }
 
@@ -66,17 +87,37 @@ final class Store {
 
     var chatPDFProduct: Product? { products.first { $0.id == ProductID.chatPDF } }
 
+    /// The plan's name: the product's, or a fallback before products load.
+    func planName(for productID: String) -> String {
+        if let product = products.first(where: { $0.id == productID }) { return product.displayName }
+        return productID == ProductID.proYearly ? String(localized: "Yearly") : String(localized: "Monthly")
+    }
+
     // MARK: Entitlements
 
     func refreshEntitlements() async {
-        var isPro = false
+        // The subscription running longest, if more than one is active.
+        var active: Transaction?
         for await result in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = result else { continue }
-            if ProductID.subscriptions.contains(transaction.productID), transaction.revocationDate == nil {
-                isPro = true
+            guard case .verified(let transaction) = result,
+                  ProductID.subscriptions.contains(transaction.productID),
+                  transaction.revocationDate == nil else { continue }
+            if let current = active, (current.expirationDate ?? .distantFuture) >= (transaction.expirationDate ?? .distantFuture) {
+                continue
             }
+            active = transaction
         }
-        access.isPro = isPro
+        if let active {
+            var willAutoRenew: Bool?
+            if let status = await active.subscriptionStatus, case .verified(let renewal) = status.renewalInfo {
+                willAutoRenew = renewal.willAutoRenew
+            }
+            subscription = ProSubscription(productID: active.productID, expirationDate: active.expirationDate, willAutoRenew: willAutoRenew)
+        } else {
+            subscription = nil
+        }
+        access.isPro = active != nil
+        defaults.set(access.isPro, forKey: Key.isPro)
 
         // Chat unlocks from the purchase history. A chat whose only purchases
         // were refunded is locked again.

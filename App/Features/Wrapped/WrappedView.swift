@@ -61,12 +61,15 @@ struct WrappedView: View {
         }
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
-        .onAppear {
-            if isFree { unlocked = true }
+        // Also when Pro is confirmed after the story opened (StoreKit answers
+        // after launch) or bought from the paywall: no free story is used.
+        .onChange(of: isFree, initial: true) { _, free in
+            if free {
+                showingPaywall = false
+                unlocked = true
+            }
         }
-        .sheet(isPresented: $showingPaywall, onDismiss: {
-            if isFree { unlocked = true }
-        }) {
+        .sheet(isPresented: $showingPaywall) {
             NavigationStack { PaywallView(reason: "Unwrap as many chats as you like") }
                 .preferredColorScheme(.light)
         }

@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.requestReview) private var requestReview
     @State private var managingSubscription = false
+    @State private var showingPaywall = false
     @State private var restoring = false
     @State private var restoreMessage: String?
 
@@ -21,7 +22,10 @@ struct SettingsView: View {
                     if store.access.isPro {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("WhatsAnalyze Pro").font(.headline)
+                                HStack(spacing: 6) {
+                                    Text("WhatsAnalyze Pro").font(.headline)
+                                    ProChip()
+                                }
                                 Text("Active: every PDF, every design, unlimited Wrapped.")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
@@ -29,10 +33,18 @@ struct SettingsView: View {
                         } icon: {
                             Image(systemName: "crown.fill").foregroundStyle(.brand)
                         }
+                        if let subscription = store.subscription {
+                            LabeledContent("Plan", value: store.planName(for: subscription.productID))
+                            if let end = subscription.expirationDate {
+                                LabeledContent(subscription.willAutoRenew == false ? LocalizedStringKey("Ends") : LocalizedStringKey("Renews")) {
+                                    Text(end, format: .dateTime.day().month().year())
+                                }
+                            }
+                        }
                         Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
                     } else {
-                        NavigationLink {
-                            PaywallView()
+                        Button {
+                            showingPaywall = true
                         } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -97,6 +109,13 @@ struct SettingsView: View {
                 }
             }
             .manageSubscriptionsSheet(isPresented: $managingSubscription)
+            .sheet(isPresented: $showingPaywall) {
+                NavigationStack { PaywallView() }
+            }
+            // Cancelled or changed in the subscriptions sheet.
+            .onChange(of: managingSubscription) { _, open in
+                if !open { Task { await store.refreshEntitlements() } }
+            }
             .alert("Restore purchases", isPresented: Binding(get: { restoreMessage != nil }, set: { if !$0 { restoreMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {

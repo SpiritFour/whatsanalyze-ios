@@ -21,6 +21,9 @@ struct WhatsAnalyzeApp: App {
             // Chats the share extension saved while the app was in the background.
             if phase == .active {
                 Task { await library.importInbox() }
+                // A subscription may have renewed, ended or been refunded
+                // while the app was away (an ending sends no transaction).
+                Task { await store.refresh() }
             }
         }
     }

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// chat out of WhatsApp and into the app.
 struct LibraryView: View {
     @Environment(ChatLibrary.self) private var library
+    @Environment(Store.self) private var store
     @State private var choosingFile = false
     @State private var showingHelp = false
     @State private var showingSettings = false
@@ -27,6 +28,14 @@ struct LibraryView: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Settings", systemImage: "gearshape") { showingSettings = true }
+            }
+            // A subscriber sees it at once; the chip opens the subscription.
+            if store.access.isPro {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showingSettings = true } label: { ProChip() }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("WhatsAnalyze Pro")
+                }
             }
             if !library.chats.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
