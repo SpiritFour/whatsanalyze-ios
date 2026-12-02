@@ -16,18 +16,30 @@ import WebKit
 /// chat's name, its people or a word of what it says.
 ///
 /// `FirebaseAnalyticsCore`: no advertising identifier, so no tracking prompt.
-/// Without `GoogleService-Info.plist` in the bundle nothing is configured and
-/// every call does nothing.
+///
+/// Only App Store installs send: TestFlight and Xcode builds stay out of the
+/// numbers, as the web's dev project sends no GA either. A Debug build sends
+/// when launched with `-FIRDebugEnabled`, and then shows in GA4's DebugView.
 @MainActor
 enum Telemetry {
     private static var isConfigured = false
     private static let enabledKey = "analytics.enabled"
+    /// Whether this install came from the App Store; until StoreKit says
+    /// otherwise, assumed (so an App Store install's `first_open` counts).
+    private static let storeInstallKey = "analytics.storeInstall"
 
     static func start() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-FIRDebugEnabled") else { return }
+        UserDefaults.standard.set(true, forKey: storeInstallKey)
+        #endif
         guard !isConfigured, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return }
         FirebaseApp.configure()
         isConfigured = true
-        Analytics.setAnalyticsCollectionEnabled(isEnabled)
+        applyCollection()
+        #if !DEBUG
+        Task { await checkInstall() }
+        #endif
     }
 
     /// The switch in Settings; on unless turned off.
@@ -35,8 +47,24 @@ enum Telemetry {
         get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
         set {
             UserDefaults.standard.set(newValue, forKey: enabledKey)
-            if isConfigured { Analytics.setAnalyticsCollectionEnabled(newValue) }
+            applyCollection()
         }
+    }
+
+    private static func applyCollection() {
+        guard isConfigured else { return }
+        let storeInstall = UserDefaults.standard.object(forKey: storeInstallKey) as? Bool ?? true
+        Analytics.setAnalyticsCollectionEnabled(isEnabled && storeInstall)
+    }
+
+    /// TestFlight installs are StoreKit's sandbox, Xcode's its own.
+    private static func checkInstall() async {
+        guard let result = try? await AppTransaction.shared else { return }
+        let transaction = switch result {
+        case .verified(let transaction), .unverified(let transaction, _): transaction
+        }
+        UserDefaults.standard.set(transaction.environment == .production, forKey: storeInstallKey)
+        applyCollection()
     }
 
     static func log(_ name: String, _ parameters: [String: Any] = [:]) {
