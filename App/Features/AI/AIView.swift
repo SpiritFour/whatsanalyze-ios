@@ -70,6 +70,7 @@ struct AIView: View {
             reading = library.reading(loaded.saved.id)
             loadedReading = true
         }
+        .screen("ai")
     }
 
     private var page: some View {

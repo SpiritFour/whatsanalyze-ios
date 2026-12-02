@@ -52,6 +52,7 @@ struct ChatDetailView: View {
                 failure = error.localizedDescription
             }
         }
+        .screen("chat")
     }
 
     private var actions: some View {

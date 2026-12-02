@@ -22,6 +22,9 @@ settings:
 packages:
   WhatsAnalyzeKit:
     path: Packages/WhatsAnalyzeKit
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: "13.0.0"
 
 targets:
   WhatsAnalyze:
@@ -44,6 +47,9 @@ targets:
     dependencies:
       - package: WhatsAnalyzeKit
         product: ChatKit
+      # Usage analytics (Telemetry.swift); Core: no advertising identifier.
+      - package: Firebase
+        product: FirebaseAnalyticsCore
       - target: WhatsAnalyzeShare
     entitlements:
       path: App/WhatsAnalyze.entitlements
