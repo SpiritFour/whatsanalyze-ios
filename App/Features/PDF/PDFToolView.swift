@@ -78,7 +78,7 @@ struct PDFToolView: View {
         }
         .sheet(isPresented: $showingPaywall) {
             NavigationStack {
-                PaywallView(chatFingerprint: fingerprint, reason: "Every PDF of every chat, in every design")
+                PaywallView(chatFingerprint: fingerprint, reason: "Every PDF of every chat, in every design", source: "pdf")
             }
             .preferredColorScheme(.light)
         }
@@ -91,6 +91,7 @@ struct PDFToolView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .screen("pdf")
     }
 
     // MARK: Chat book
@@ -312,10 +313,11 @@ struct PDFToolView: View {
         buying = true
         defer { buying = false }
         store.willPurchaseChat(fingerprint: fingerprint)
+        Telemetry.checkoutStarted(product)
         do {
             let result = try await purchase(product, options: Store.purchaseOptions(for: product, chatFingerprint: fingerprint))
             if case .success(let verification) = result {
-                await store.handle(verification)
+                await store.handle(verification, purchased: true)
             }
         } catch {
             errorMessage = error.localizedDescription

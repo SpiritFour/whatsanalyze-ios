@@ -90,9 +90,10 @@ final class ChatLibrary {
                 // The chat is saved either way; media it can't read stays out.
                 return (try? await store.addMedia(from: url, to: saved, previewer: MediaPreviews(), progress: progress)) ?? saved
             }.value
-            refresh()
+            added([saved], source: "open_in")
             open(saved.id)
         } catch {
+            Telemetry.chatNotAdded(error)
             importError = Self.describe(error)
         }
     }
@@ -118,8 +119,17 @@ final class ChatLibrary {
             await store.importInbox(inbox, previewer: MediaPreviews(), progress: progress)
         }.value
         guard !added.isEmpty else { return }
-        refresh()
+        self.added(added, source: "share_extension")
         if added.count == 1 { open(added[0].id) }
+    }
+
+    /// Lists newly saved chats, and counts them as the site does.
+    private func added(_ saved: [SavedChat], source: String) {
+        let known = Set(chats.map(\.id))
+        refresh()
+        for chat in saved {
+            Telemetry.chatAdded(chat, source: source, isNew: !known.contains(chat.id), savedChats: chats.count)
+        }
     }
 
     /// Reports media progress on the main actor, from wherever it is made.
@@ -134,7 +144,7 @@ final class ChatLibrary {
               let text = try? String(contentsOf: url, encoding: .utf8) else { return }
         let store = store
         if let saved = try? await Task.detached(operation: { try store.add(text: text, title: String(localized: "Emma & Leo (sample)")) }).value {
-            refresh()
+            added([saved], source: "sample")
             open(saved.id)
         }
     }
@@ -143,6 +153,7 @@ final class ChatLibrary {
 
     func delete(_ id: UUID) {
         try? store.delete(id)
+        Telemetry.log("library_forgotten", ["scope": "chat", "chat_count": 1])
         if lastLoaded?.saved.id == id { lastLoaded = nil }
         path.removeAll { $0 == id }
         refresh()
@@ -165,6 +176,7 @@ final class ChatLibrary {
     /// (the library lists the last opened first).
     func load(_ id: UUID) async throws -> LoadedChat {
         guard let saved = chat(id: id) else { throw ChatArchive.Failure.unreadableText }
+        if lastLoaded?.saved.id != id { Telemetry.chatOpened(saved) }
         let store = store
         let text: String
         if let lastLoaded, lastLoaded.saved.id == id {

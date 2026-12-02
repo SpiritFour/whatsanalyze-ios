@@ -198,6 +198,8 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         for name in messages {
             configuration.userContentController.add(handler, name: name)
         }
+        // The site's own analytics events (Telemetry).
+        configuration.userContentController.add(Telemetry.WebBridge.shared, name: Telemetry.WebBridge.name)
         configuration.websiteDataStore = .nonPersistent()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []

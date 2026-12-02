@@ -1,18 +1,22 @@
 /**
- * The app sends no analytics ("Data Not Collected"). Replaces
- * ~/composables/useAnalytics for the web code: every tracker is a no-op.
+ * The site's own ~/composables/useAnalytics, with its events sent to the app
+ * (Telemetry.swift → Firebase → the same GA4 property) instead of gtag.js.
+ * `window.gtag` is set before the site's code ever calls it, so its
+ * ensureGtag keeps this one; `config` calls (content groups) are dropped.
  */
-const silent: any = new Proxy({}, { get: () => () => {} });
+declare global {
+  interface Window {
+    webkit?: { messageHandlers?: Record<string, { postMessage(body: unknown): void }> };
+  }
+}
 
-export const analyticsWrapped = silent;
-export const analyticsTools = silent;
-export const analyticsChat = silent;
-export const analyticsEcommerce = silent;
-export const analyticsLibrary = silent;
-export const analyticsSite = silent;
-export const trackEvent = () => {};
-export const setContentGroup = () => {};
-export const getAnalyticsIds = () => ({});
-export const useAnalytics = () => silent;
-export const ITEM_FULL_PDF = {};
-export const ITEM_PRO_SUBSCRIPTION = {};
+window.gtag = (command: unknown, name: unknown, params?: Record<string, unknown>) => {
+  if (command !== "event" || typeof name !== "string") return;
+  // Firebase takes strings and numbers only; GA4 shows web booleans as text.
+  const clean = Object.fromEntries(
+    Object.entries(params ?? {}).map(([key, value]) => [key, typeof value === "boolean" ? String(value) : value]),
+  );
+  window.webkit?.messageHandlers?.analytics?.postMessage({ name, params: clean });
+};
+
+export * from "../../web/composables/useAnalytics";

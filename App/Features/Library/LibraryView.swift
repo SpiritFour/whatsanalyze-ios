@@ -75,6 +75,7 @@ struct LibraryView: View {
             })
             .preferredColorScheme(.light)
         }
+        .screen("library")
     }
 
     private func addSample() {
