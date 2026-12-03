@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// SLOT — "Already Pro on the web?", under the paywall's list of what Pro
-/// includes, outside the part StoreKit loads, so it works offline too.
+/// SLOT — "Already Pro on the web?", at the bottom of the paywall, outside
+/// StoreKit's store view, so it is there while the plans load and when they
+/// can't (offline, another region). It brings its own padding.
 ///
 /// Someone who subscribes on whatsanalyze.com unlocks the app with a code
 /// sent to their email. That flow is built separately (the cloud AI and
@@ -22,6 +23,9 @@ struct AlreadyProOnWebLink: View {
             .padding(.vertical, 6)
             .padding(.horizontal, 12)
             .overlay(Capsule().strokeBorder(.orange, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
             .accessibilityHidden(true)
         #endif
     }
