@@ -8,9 +8,14 @@ import FoundationModels
 /// generation holds each answer to `SliceDescription` or `QuestionNote`.
 public struct ReadingModel: Sendable {
     public let model: any LanguageModel
+    /// Holds each answer to the slots' schema (guided generation). Off, the
+    /// model writes its JSON freely and the pipeline's `parseAnswer` reads
+    /// it, as for a model without a grammar.
+    public let guided: Bool
 
-    public init(_ model: any LanguageModel) {
+    public init(_ model: any LanguageModel, guided: Bool = true) {
         self.model = model
+        self.guided = guided
     }
 
     /// One task, in a fresh session: each carries all it needs, as the
@@ -26,18 +31,21 @@ public struct ReadingModel: Sendable {
         let session = LanguageModelSession(model: model, instructions: task.system)
         let options = GenerationOptions(temperature: task.temperature, maximumResponseTokens: task.maxTokens)
         do {
+            // The answer is passed on as the model's JSON, not decoded into
+            // the slot type: an answer missing a slot still has its others,
+            // and validate.js decides slot by slot, as for the web's models.
+            let schema: GenerationSchema? = switch task.name {
+            case "slice": SliceDescription.generationSchema
+            case "answer": QuestionNote.generationSchema
+            default: nil
+            }
             let text: String
             let usage: LanguageModelSession.Usage
-            switch task.name {
-            case "slice":
-                let response = try await session.respond(to: task.prompt, generating: SliceDescription.self, options: options)
-                text = try Self.json(response.content)
+            if guided, let schema {
+                let response = try await session.respond(to: task.prompt, schema: schema, options: options)
+                text = response.content.jsonString
                 usage = response.usage
-            case "answer":
-                let response = try await session.respond(to: task.prompt, generating: QuestionNote.self, options: options)
-                text = try Self.json(response.content)
-                usage = response.usage
-            default:
+            } else {
                 let response = try await session.respond(to: task.prompt, options: options)
                 text = response.content
                 usage = response.usage
@@ -54,10 +62,6 @@ public struct ReadingModel: Sendable {
             }
             throw error
         }
-    }
-
-    private static func json(_ value: some Encodable) throws -> String {
-        String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
     /// Why an error only costs this task its slots, or nil if it ends the

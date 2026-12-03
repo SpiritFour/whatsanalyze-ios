@@ -253,8 +253,14 @@ public actor ReadingRuntime {
         var lang: String
     }
 
-    /// The model's JSON as `parseAnswer` reads it (code fences, a word before
-    /// it, a `<think>` block), as raw JSON to pass on.
+    /// A model's answer as `parseAnswer` reads it (code fences, a word
+    /// before it, a `<think>` block): the JSON object, or nil.
+    public func parseAnswer(_ raw: String) throws -> [String: Any]? {
+        let json = try parsed(raw).json
+        return (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
+    }
+
+    /// The model's JSON as `parseAnswer` reads it, as raw JSON to pass on.
     private func parsed(_ raw: String) throws -> JSONText {
         struct Args: Encodable { var raw: String }
         let value = onDevice.invokeMethod("call", withArguments: ["parseAnswer", try encode(Args(raw: raw))])
