@@ -735,6 +735,12 @@ async function run(mode: Mode) {
       color: #1d1d1f;
       line-height: 1.4;
     }
+
+    // The app's v-icon is a flex item: keep it its size next to long lines.
+    .v-icon {
+      flex-shrink: 0;
+      margin-top: 0.1rem;
+    }
   }
 
   &__con {
