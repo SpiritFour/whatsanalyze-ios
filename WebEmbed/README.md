@@ -19,14 +19,24 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   shows it), redrawn on every choice in the app's PDF screen
   (`App/Features/PDF/PDFToolView.swift`). `src/pdfChat.ts` holds what the PDF
   and the preview both work out around the PDF code (options, labels).
-- `ai.html` — the site's AI chat analysis on the device
-  (`App/Features/AI/AIView.swift`): the ask form of
+- `ai.html` — the site's AI chat analysis (`App/Features/AI/AIView.swift`):
+  the ask form and the cloud / on-device cards of
   `pages/tools/ai-chat-analyzer.vue` (copied by hand into `src/AiApp.vue`,
-  marked), `analyzeLocally` and `AiReport.vue`. The site's model worker is
-  replaced (`src/ai.ts`) by Apple's on-device model, answering the same
-  chat-style requests through the `llm` message (`OnDeviceModel.swift`).
-  `show` takes `ask`, as the page takes `?ask=`: a ready-made question's id
-  or `year`, picked in the form.
+  marked), `AiReport.vue` and the coach, `AiCoach.vue`.
+  - Cloud: the site's `utils/ai/cloudModel.ts` is replaced
+    (`src/shims/cloudModel.ts`) by calls to the app (`cloud`, which replies),
+    which adds the Pro proof and calls the site's Cloud Functions
+    (`App/Core/Cloud/CloudAI.swift`). The digest is the site's
+    `buildDigest`, anonymized on the device. See `docs/cloud-ai.md`.
+  - On the device: `analyzeLocally`, with the site's model worker replaced
+    (`src/ai.ts`) by Apple's on-device model, answering the same chat-style
+    requests through the `llm` message (`OnDeviceModel.swift`).
+  - `show` takes `ask`, as the page takes `?ask=` (a ready-made question's id
+    or `year`), `tool` (what-to-reply opens the coach on reply help), `pro`
+    and `onDevice`. The coach's library and subscription are stand-ins
+    (`src/shims/library.ts`, `subscription.ts`): its conversation is kept in
+    the reading the app saves. The page's words that only the app needs are
+    in `src/aiMessages.ts`, in the six languages.
 - Media: the photos, video posters and voice messages the app keeps with a
   chat are served at `wa-embed://app/media/<chat id>/` and handed to the PDF
   code as attachments read on demand (`src/pdfChat.ts`). A video, which the
@@ -108,9 +118,10 @@ Both blocks are marked in the files.
 - The analysis has no download popup, share link or chat viewer: the app
   has its own PDF screen, and the rest needs the website. Its AI chips and
   lenses open the app's AI screen rather than the website's AI page.
-- The tools: the AI situation tools (same fight again, what to reply) and
-  the coach need the cloud AI, which the app doesn't have yet. On the tool
-  pages, the results' AI next step and links to the website are hidden
+- The AI situation tools (same fight again, what to reply) are the AI
+  screen with their question, not the website's landing pages. A free
+  preview's "Unlock" opens the app's paywall (`unlock`), never the website's
+  subscribe page. On the tool pages, the results' AI next step and links to the website are hidden
   (`src/ToolsApp.vue`, by the site's class names `.result__next` and
   `.next-step`).
 - The on-device reading (`utils/ai/onDevice`) asks for each slot with a
