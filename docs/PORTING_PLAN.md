@@ -90,9 +90,10 @@ show is decided by the web code (`designForAccess`), as on the website.
 2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
    i18n), so the app has one language.
 3. **Large chats:** measure 100k+ message exports in all three web views.
-4. **Release:** App Store screenshots, privacy label "Usage Data" and "Device ID" (analytics, not linked, not tracking),
-   App Review notes explaining WhatsApp export; keep the free-Wrapped count in
-   the Keychain (UserDefaults resets on reinstall).
+4. **Release:** the App Store Connect checklist in the README ("Before the
+   first App Store release": privacy label, privacy policy, purchases, review
+   notes, screenshots); keep the free-Wrapped count in the Keychain
+   (UserDefaults resets on reinstall).
 
 ## Decisions taken
 - Bundle id: `com.whatsanalyze.app`.
