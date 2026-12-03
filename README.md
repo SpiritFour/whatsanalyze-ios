@@ -85,3 +85,46 @@ Optional repository **variables**: `APP_BUNDLE_ID` (default
 
 Before the first upload, create the app in App Store Connect with that bundle
 id. The build number is the workflow run number.
+
+## Before the first App Store release
+
+Done once in App Store Connect (and on the website), not needed for TestFlight.
+
+**App Privacy** (your app → App Privacy → Data Types). The app sends usage
+analytics through Firebase (`App/Core/Telemetry.swift`); chats never leave the
+device. Declare:
+
+| Data type | Used for | Linked to the user | Used for tracking |
+| --- | --- | --- | --- |
+| Usage Data → Product Interaction | Analytics | No | No |
+| Identifiers → Device ID (Firebase's per-install ID) | Analytics | No | No |
+
+Purchases go through Apple, so no purchase or payment data is declared.
+`FirebaseAnalyticsCore` never reads the advertising ID, so the app shows no
+tracking prompt and needs no `NSUserTrackingUsageDescription`. Firebase ships
+its own privacy manifest.
+
+**Privacy policy URL** (App Information): required. The policy on
+whatsanalyze.com/impressum covers Google Analytics on the website only; add a
+paragraph on the app: Firebase / Google Analytics for usage, no chat content,
+the "Share anonymous usage" switch in Settings to turn it off.
+
+**In-app purchases** (Monetization), with the ids in `App/Core/Store/Store.swift`
+and the prices of `App/Resources/WhatsAnalyze.storekit`:
+
+| Product id | Type | Price |
+| --- | --- | --- |
+| `com.whatsanalyze.pro.month` | Auto-renewable, group "Pro" | €9.99/month, introductory offer €4.99 for the first month |
+| `com.whatsanalyze.pro.yearly` | Auto-renewable, group "Pro" | €59.99/year |
+| `com.whatsanalyze.pdf.chat` | Consumable | €7.99 |
+
+Attach them to the first version you submit for review, or they can't be
+bought.
+
+**App Review notes:** the app works on WhatsApp's own "Export chat" (WhatsApp →
+a chat → contact name → Export chat → WhatsAnalyze), and the library's sample
+chat lets the reviewer try everything without an export.
+
+**The rest of the listing:** screenshots, description, keywords, category, age
+rating, support URL. Export compliance is answered in the build
+(`ITSAppUsesNonExemptEncryption: false`).
