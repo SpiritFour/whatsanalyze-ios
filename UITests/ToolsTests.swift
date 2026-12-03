@@ -152,10 +152,11 @@ final class ToolsTests: XCTestCase {
     }
 
     /// A link or button in a web page, by its text (Wrapped's starts with ✨).
+    /// A button with `aria-pressed` (the lenses' chips) is a switch.
     private func webElement(_ label: String) -> XCUIElement {
-        app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@ AND (elementType == %d OR elementType == %d)",
-                                  label, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.link.rawValue))
+        let types: [XCUIElement.ElementType] = [.button, .link, .switch, .toggle]
+        return app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND elementType IN %@", label, types.map(\.rawValue)))
             .firstMatch
     }
 
@@ -174,6 +175,10 @@ final class ToolsTests: XCTestCase {
         snapshot(name)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.navigationBars["AI reading"].waitForNonExistence(timeout: 10))
+        // Back on the chat, its analysis is still there: not worked out again.
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["Preparing your analysis…"].exists, "the analysis reloaded after the AI screen")
+        snapshot("\(name)-back")
     }
 
     private func snapshot(_ name: String) {

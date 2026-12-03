@@ -65,6 +65,9 @@ export const NuxtLink = defineComponent({
         const ask = typeof query.ask === "string" ? query.ask : null;
         const open = (event: Event) => {
           event.preventDefault();
+          // The page stays behind the AI screen: back from it, the chip
+          // should not look picked.
+          (event.currentTarget as HTMLElement | null)?.blur();
           toApp.postMessage({ ask });
         };
         return h("a", mergeProps(attrs, { href: "#", role: "button", onClick: open }), slots.default?.());
