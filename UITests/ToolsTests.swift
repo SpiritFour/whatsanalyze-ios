@@ -88,6 +88,32 @@ final class ToolsTests: XCTestCase {
         }
     }
 
+    /// The story's last slide asks the AI about the year: the story closes
+    /// and the AI screen opens.
+    func testWrappedAskAboutTheYear() {
+        openSampleChat()
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wrapped'")).firstMatch.tap()
+        let unwrap = app.buttons["Unwrap it"]
+        if unwrap.waitForExistence(timeout: 15) { unwrap.tap() }
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30), "no Wrapped story")
+        sleep(3)
+
+        // Tap through the slides (the right side goes on) to the finale.
+        let year = webElement("Read our year with AI")
+        var taps = 0
+        while !year.exists, taps < 40 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+            sleep(1)
+            taps += 1
+        }
+        XCTAssertTrue(year.waitForExistence(timeout: 10), "no AI button on the last slide")
+        snapshot("wrapped-1-finale")
+        year.tap()
+        XCTAssertTrue(app.navigationBars["AI reading"].waitForExistence(timeout: 15), "the AI screen did not open")
+        sleep(2)
+        snapshot("wrapped-2-ai")
+    }
+
     // MARK: - Helpers
 
     private func openSampleChat() {
@@ -113,13 +139,22 @@ final class ToolsTests: XCTestCase {
         while !pdf.isEnabled, Date() < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
-        sleep(3) // the analysis draws its charts
+        // The analysis is worked out in its web view; on a cold simulator
+        // that takes a while.
+        let started = Date()
+        let preparing = app.staticTexts["Preparing your analysis…"]
+        XCTAssertTrue(preparing.waitForNonExistence(timeout: 180), "the analysis did not show")
+        let note = XCTAttachment(string: String(format: "analysis shown after %.0f s", Date().timeIntervalSince(started)))
+        note.name = "analysis-time"
+        note.lifetime = .keepAlways
+        add(note)
+        sleep(2) // the charts finish drawing
     }
 
-    /// A link or button in the analysis' web page, by its text.
+    /// A link or button in a web page, by its text (Wrapped's starts with ✨).
     private func webElement(_ label: String) -> XCUIElement {
         app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)",
+            .matching(NSPredicate(format: "label CONTAINS %@ AND (elementType == %d OR elementType == %d)",
                                   label, XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.link.rawValue))
             .firstMatch
     }
