@@ -17,9 +17,11 @@ import WebKit
 ///
 /// `FirebaseAnalyticsCore`: no advertising identifier, so no tracking prompt.
 ///
-/// Only App Store installs send: TestFlight and Xcode builds stay out of the
-/// numbers, as the web's dev project sends no GA either. A Debug build sends
-/// when launched with `-FIRDebugEnabled`, and then shows in GA4's DebugView.
+/// Debug builds report to the dev Firebase project, Release builds to the
+/// live one (project.yml copies the matching `Config/Firebase` plist). A
+/// Release build sends only from the App Store: TestFlight installs, the
+/// same binary, stay out of the live numbers. Launched with
+/// `-FIRDebugEnabled`, a Debug build's events show in GA4's DebugView.
 @MainActor
 enum Telemetry {
     private static var isConfigured = false
@@ -29,10 +31,6 @@ enum Telemetry {
     private static let storeInstallKey = "analytics.storeInstall"
 
     static func start() {
-        #if DEBUG
-        guard ProcessInfo.processInfo.arguments.contains("-FIRDebugEnabled") else { return }
-        UserDefaults.standard.set(true, forKey: storeInstallKey)
-        #endif
         guard !isConfigured, Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil else { return }
         FirebaseApp.configure()
         isConfigured = true
@@ -53,7 +51,11 @@ enum Telemetry {
 
     private static func applyCollection() {
         guard isConfigured else { return }
+        #if DEBUG
+        let storeInstall = true
+        #else
         let storeInstall = UserDefaults.standard.object(forKey: storeInstallKey) as? Bool ?? true
+        #endif
         Analytics.setAnalyticsCollectionEnabled(isEnabled && storeInstall)
     }
 

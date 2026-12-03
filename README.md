@@ -52,11 +52,12 @@ APP_BUNDLE_ID = com.whatsanalyze.app
 The scheme uses `App/Resources/WhatsAnalyze.storekit`, so purchases work in the
 simulator without App Store Connect.
 
-Analytics (`App/Core/Telemetry.swift`) go through Firebase (project
-`whatsanalyze-80665`, iOS app `com.whatsanalyze.app`, config in
-`App/Resources/GoogleService-Info.plist`). Only App Store installs send:
-TestFlight and Xcode builds don't. To see events from a Debug build in GA4's
-DebugView, add `-FIRDebugEnabled` to the scheme's launch arguments.
+Analytics (`App/Core/Telemetry.swift`) go through Firebase, iOS app
+`com.whatsanalyze.app`: Debug builds to the dev project `whatsanalyze-wrapped`,
+Release builds to `whatsanalyze-80665` (`Config/Firebase/`, copied in by a
+build step). A Release build sends only when installed from the App Store, not
+from TestFlight. For GA4's DebugView, add `-FIRDebugEnabled` to the scheme's
+launch arguments.
 
 Package tests (macOS or Linux):
 
