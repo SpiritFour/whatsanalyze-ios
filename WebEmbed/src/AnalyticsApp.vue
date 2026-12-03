@@ -189,13 +189,17 @@ const attachments: unknown[] = [];
 /* A tap leaves :hover on what was tapped in iOS WebKit. On the site the AI
    chips leave the page; in the app the page stays behind the AI screen, and
    back from it the tapped chip looked picked (as a lens chip did once closed
-   again). Only an open lens's chip is dark. Website class names, from
+   again), and a lens's AI button stayed in its darker hover green. Only an
+   open lens's chip is dark. Website class names, from
    AskAiCard.vue and ResultsLenses.vue. */
 @media (hover: none) {
   .analytics-page .ask-ai__chip:hover,
   .analytics-page .lenses__chip:hover:not(.lenses__chip--on) {
     background: #fff !important;
     color: #1d1d1f !important;
+  }
+  .analytics-page .lenses__ai:hover {
+    background: #21a68d !important;
   }
 }
 </style>

@@ -160,13 +160,16 @@ final class ToolsTests: XCTestCase {
             .firstMatch
     }
 
-    /// The analysis scrolls with the chat screen, not by itself.
+    /// The analysis scrolls with the chat screen, not by itself. A tap while
+    /// the screen still glides only stops it, so this waits for it to settle.
     private func scrollTo(_ element: XCUIElement) {
         var swipes = 0
         while !element.isHittable, swipes < 12 {
             app.swipeUp(velocity: .slow)
             swipes += 1
+            sleep(2)
         }
+        sleep(1)
     }
 
     private func assertAIScreen(_ name: String) {
