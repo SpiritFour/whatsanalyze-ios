@@ -2,7 +2,7 @@
  * Stand-ins for what Nuxt provides on the website, for the web code running
  * in the app. Auto-imported by vite.config.js, as Nuxt auto-imports them.
  */
-import { computed, defineComponent, h, ref, type Ref } from "vue";
+import { computed, defineComponent, h, mergeProps, ref, type Ref } from "vue";
 
 /** The site's own URL, where the web code builds links or card footers. */
 export const SITE = "https://whatsanalyze.com";
@@ -39,13 +39,39 @@ export const piniaPluginPersistedstate = {
   cookies: () => undefined,
 };
 
-/** Links to the website open in Safari through the app (see WebEmbed.swift). */
+/** The site's AI chat analysis, which the app has as its own AI screen. */
+const AI_PAGE = /^\/tools\/ai-chat-analyzer\/?$/;
+
+/**
+ * Links to the website open in Safari through the app (see WebEmbed.swift).
+ *
+ * A link to the AI page (the results' AI chips and lenses, Wrapped's last
+ * slide: `/tools/ai-chat-analyzer?ask=…`) opens the app's own AI screen
+ * instead, with the question it names: the page posts `ai` with `{ ask }`.
+ * The link's own click handler (handing the chat over, counting the click)
+ * runs first, as on the site. A page whose app screen takes no `ai` message
+ * keeps the link to the website.
+ */
 export const NuxtLink = defineComponent({
   name: "NuxtLink",
   props: { to: { type: [String, Object], default: "" } },
   setup(props, { slots, attrs }) {
     return () => {
-      const to = typeof props.to === "string" ? props.to : String((props.to as any)?.path ?? "");
+      const target = props.to as string | { path?: string; query?: Record<string, unknown> };
+      const to = typeof target === "string" ? target : String(target?.path ?? "");
+      const toApp = (window as any).webkit?.messageHandlers?.ai;
+      if (toApp && AI_PAGE.test(to.split(/[?#]/)[0])) {
+        const query = typeof target === "string" ? Object.fromEntries(new URL(target, SITE).searchParams) : (target?.query ?? {});
+        const ask = typeof query.ask === "string" ? query.ask : null;
+        const open = (event: Event) => {
+          event.preventDefault();
+          // The page stays behind the AI screen: back from it, the chip
+          // should not look picked.
+          (event.currentTarget as HTMLElement | null)?.blur();
+          toApp.postMessage({ ask });
+        };
+        return h("a", mergeProps(attrs, { href: "#", role: "button", onClick: open }), slots.default?.());
+      }
       const href = /^https?:/.test(to) ? to : `${SITE}${to}`;
       return h("a", { ...attrs, href, target: "_blank", rel: "noopener" }, slots.default?.());
     };

@@ -2,26 +2,80 @@ import ChatKit
 import SwiftUI
 import UIKit
 
-/// The website's tools that work on the device (whatsanalyze.com/tools), for
-/// the open chat. Each is the site's own tool page (WebEmbed, `tools.html`),
-/// showing its results; the AI tools are left out, as they need the
-/// website's backend.
+/// The website's tools (whatsanalyze.com/tools, `composables/useSiteNav.ts`)
+/// for the open chat, in the website's groups and order. Each opens what the
+/// app has for it:
+/// - the counting tools and situation pages: the site's own tool page
+///   (WebEmbed, `tools.html`), showing its results;
+/// - the AI chat analysis: the AI screen (`AIView`);
+/// - the PDF tools: the PDF screen (`PDFToolView`). Court evidence and proof
+///   of a relationship are the same court transcript, as on the website,
+///   where both pages offer it.
+///
+/// What the website's AI situation tools (same fight again, what to reply)
+/// need is the cloud AI: they join `.situations` with a `Screen` of their
+/// own once the app has it.
 enum ChatTool: String, CaseIterable, Identifiable {
+    case aiChatAnalyzer = "ai-chat-analyzer"
+    case inactivity
     case messageCounter = "message-counter"
     case wordCounter = "word-counter"
     case chatHeatmap = "chat-heatmap"
-    case inactivity
-    case losingInterest = "losing-interest"
+    case chatPDF = "whatsapp-to-pdf"
+    case courtEvidence = "court-evidence"
+    case proofOfRelationship = "proof-of-relationship"
     case alwaysTextingFirst = "always-texting-first"
+    case losingInterest = "losing-interest"
 
     var id: String { rawValue }
 
+    /// The website's groups of tools (`useToolsNav`).
+    enum Group: CaseIterable {
+        case analysis, pdf, situations
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .analysis: "Analysis"
+            case .pdf: "PDF"
+            case .situations: "Situations"
+            }
+        }
+    }
+
+    /// What opens: the site's tool page, or one of the app's own screens.
+    enum Screen {
+        case webPage
+        case ai
+        case pdf(PDFToolView.Document)
+    }
+
+    var group: Group {
+        switch self {
+        case .aiChatAnalyzer, .inactivity, .messageCounter, .wordCounter, .chatHeatmap: .analysis
+        case .chatPDF, .courtEvidence, .proofOfRelationship: .pdf
+        case .alwaysTextingFirst, .losingInterest: .situations
+        }
+    }
+
+    var screen: Screen {
+        switch self {
+        case .aiChatAnalyzer: .ai
+        case .chatPDF: .pdf(.chatBook)
+        case .courtEvidence, .proofOfRelationship: .pdf(.court)
+        case .inactivity, .messageCounter, .wordCounter, .chatHeatmap, .alwaysTextingFirst, .losingInterest: .webPage
+        }
+    }
+
     var title: LocalizedStringKey {
         switch self {
+        case .aiChatAnalyzer: "AI chat analysis"
         case .messageCounter: "Message counter"
         case .wordCounter: "Word counter"
         case .chatHeatmap: "Activity heatmap"
         case .inactivity: "Inactivity report"
+        case .chatPDF: "Chat to PDF"
+        case .courtEvidence: "Court evidence"
+        case .proofOfRelationship: "Proof of relationship"
         case .losingInterest: "Losing interest?"
         case .alwaysTextingFirst: "Always texting first?"
         }
@@ -29,10 +83,14 @@ enum ChatTool: String, CaseIterable, Identifiable {
 
     var subtitle: LocalizedStringKey {
         switch self {
+        case .aiChatAnalyzer: "Ask what you want to know about this chat"
         case .messageCounter: "Messages, lines and the busiest day"
         case .wordCounter: "Words, vocabulary and the most used ones"
         case .chatHeatmap: "When you write, hour by hour"
         case .inactivity: "Silences, reply times and who answers"
+        case .chatPDF: "The chat as a book, in the look you choose"
+        case .courtEvidence: "A verbatim transcript for a court or a lawyer"
+        case .proofOfRelationship: "Your history together, for a visa or an authority"
         case .losingInterest: "What the last weeks of the chat show"
         case .alwaysTextingFirst: "Who starts, and how fast each replies"
         }
@@ -40,10 +98,14 @@ enum ChatTool: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .aiChatAnalyzer: "apple.intelligence"
         case .messageCounter: "number"
         case .wordCounter: "textformat.abc"
         case .chatHeatmap: "clock"
         case .inactivity: "hourglass"
+        case .chatPDF: "doc.richtext"
+        case .courtEvidence: "building.columns"
+        case .proofOfRelationship: "heart.text.square"
         case .losingInterest: "heart.slash"
         case .alwaysTextingFirst: "arrow.uturn.right"
         }
@@ -52,10 +114,14 @@ enum ChatTool: String, CaseIterable, Identifiable {
     /// The website's colours for these tools (`composables/useSiteNav.ts`).
     var tint: Color {
         switch self {
+        case .aiChatAnalyzer: Color(hex: "#a78bfa")
         case .messageCounter: Color(hex: "#fbbf24")
         case .wordCounter: Color(hex: "#c084fc")
         case .chatHeatmap: Color(hex: "#38bdf8")
         case .inactivity: Color(hex: "#21a68d")
+        case .chatPDF: Color(hex: "#34d399")
+        case .courtEvidence: Color(hex: "#818cf8")
+        case .proofOfRelationship: Color(hex: "#fb7185")
         case .losingInterest: Color(hex: "#f472b6")
         case .alwaysTextingFirst: Color(hex: "#2dd4bf")
         }
@@ -68,17 +134,24 @@ struct ToolsView: View {
 
     var body: some View {
         List {
-            Section {
-                ForEach(ChatTool.allCases) { tool in
-                    NavigationLink {
-                        ToolView(tool: tool, loaded: loaded)
-                    } label: {
-                        ToolRow(title: tool.title, subtitle: tool.subtitle, systemImage: tool.systemImage, tint: tool.tint)
+            ForEach(ChatTool.Group.allCases, id: \.self) { group in
+                Section {
+                    ForEach(ChatTool.allCases.filter { $0.group == group }) { tool in
+                        NavigationLink {
+                            destination(tool)
+                        } label: {
+                            ToolRow(title: tool.title, subtitle: tool.subtitle, systemImage: tool.systemImage, tint: tool.tint)
+                        }
+                        .accessibilityIdentifier("tool-\(tool.rawValue)")
+                        .listRowBackground(Theme.surfaceWhite)
                     }
-                    .listRowBackground(Theme.surfaceWhite)
+                } header: {
+                    Text(group.title)
+                } footer: {
+                    if group == ChatTool.Group.allCases.last {
+                        Text("Everything is worked out on this iPhone; the chat never leaves it.")
+                    }
                 }
-            } footer: {
-                Text("Everything is worked out on this iPhone; the chat never leaves it. The court transcript is with the PDFs.")
             }
         }
         .scrollContentBackground(.hidden)
@@ -89,6 +162,15 @@ struct ToolsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
         .screen("tools")
+    }
+
+    @ViewBuilder
+    private func destination(_ tool: ChatTool) -> some View {
+        switch tool.screen {
+        case .webPage: ToolView(tool: tool, loaded: loaded)
+        case .ai: AIView(loaded: loaded)
+        case .pdf(let document): PDFToolView(loaded: loaded, document: document)
+        }
     }
 }
 
