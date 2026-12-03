@@ -5,6 +5,11 @@ import SwiftUI
 /// dark surface, teal eyebrow, big bold headline with an accent line, step
 /// cards with numbered teal dots. It is the whole start page before the first
 /// chat, and the help sheet afterwards.
+///
+/// A silent looping screen recording of the whole export sits at the top of
+/// the steps, and each step shows the part of the screen it is about. Both
+/// come from a real iPhone (WhatsApp isn't in the simulator); see
+/// `ExportGuideMedia` for the files and what to do while they are missing.
 struct ExportGuide: View {
     var onChooseFile: () -> Void
     var onSample: () -> Void
@@ -51,6 +56,8 @@ struct ExportGuide: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add a chat in four taps")
                 .font(.title2.bold())
+            ExportVideo()
+                .padding(.vertical, 8)
             GuideStep(number: 1, title: "Open the chat in WhatsApp",
                       text: "Any one-to-one chat or group.")
             GuideStep(number: 2, title: "Tap the chat's name at the top",
@@ -97,28 +104,32 @@ struct ExportGuide: View {
     }
 }
 
-/// One card of `LandingSteps.vue`: a numbered teal dot, a bold title, the text.
+/// One card of `LandingSteps.vue`: a numbered teal dot, a bold title, the
+/// text, and under them the step's screenshot.
 private struct GuideStep: View {
     let number: Int
     let title: LocalizedStringKey
     let text: LocalizedStringKey
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text("\(number)")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Theme.accent, in: .circle)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 14) {
+                Text("\(number)")
                     .font(.headline)
-                Text(text)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.inkInvertMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(.white)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.accent, in: .circle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.headline)
+                    Text(text)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.inkInvertMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            StepScreenshot(step: number, title: title)
         }
         .padding(18)
         .background(Theme.surfaceDarkRaised, in: .rect(cornerRadius: Theme.radiusXL))
