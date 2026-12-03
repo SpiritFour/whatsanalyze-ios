@@ -28,7 +28,6 @@ struct PaywallView: View {
                     Label("Pro looks, fonts, covers and book layout", systemImage: "paintpalette")
                 }
                 .font(.callout)
-                AlreadyProOnWebLink()
             }
             .padding()
         }
