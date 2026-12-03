@@ -86,6 +86,7 @@ struct AIView: View {
             reading = ask == nil || Self.askedPreset(saved) == ask ? saved : nil
             loadedReading = true
         }
+        .screen("ai")
     }
 
     private var page: some View {

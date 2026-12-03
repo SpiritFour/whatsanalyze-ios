@@ -7,6 +7,10 @@ struct WhatsAnalyzeApp: App {
     @State private var webPro = WebPro()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        Telemetry.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

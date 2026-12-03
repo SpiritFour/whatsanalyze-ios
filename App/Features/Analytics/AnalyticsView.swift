@@ -51,6 +51,7 @@ struct AnalyticsView: View {
             }
         }
         .environment(\.colorScheme, .light)
+        .screen("analytics")
     }
 
     private func showPage() {

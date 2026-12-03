@@ -160,12 +160,22 @@ final class ToolsTests: XCTestCase {
             .firstMatch
     }
 
-    /// The analysis scrolls with the chat screen, not by itself. A tap while
-    /// the screen still glides only stops it, so this waits for it to settle.
+    /// The analysis scrolls with the chat screen, not by itself. Its web
+    /// view is as tall as the page, so XCUITest calls an element far below
+    /// the screen hittable and taps the screen's edge instead: this scrolls
+    /// until the element is on screen. A tap while the screen still glides
+    /// only stops it, so each swipe waits for it to settle.
     private func scrollTo(_ element: XCUIElement) {
+        let screen = app.windows.firstMatch.frame
         var swipes = 0
-        while !element.isHittable, swipes < 12 {
-            app.swipeUp(velocity: .slow)
+        while swipes < 20 {
+            let frame = element.frame
+            if frame.minY > screen.minY + 140, frame.maxY < screen.maxY - 140 { break }
+            if frame.midY > screen.midY {
+                app.swipeUp(velocity: .slow)
+            } else {
+                app.swipeDown(velocity: .slow)
+            }
             swipes += 1
             sleep(2)
         }

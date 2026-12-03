@@ -74,6 +74,7 @@ struct ChatDetailView: View {
                 failure = error.localizedDescription
             }
         }
+        .screen("chat")
     }
 
     private var actions: some View {
@@ -102,6 +103,14 @@ struct ChatDetailView: View {
                 } label: {
                     ActionCard(title: "Tools", text: "Counters, heatmap, who texts first", systemImage: "square.grid.2x2", tint: Color(hex: "#38bdf8"))
                 }
+            }
+            .buttonStyle(.plain)
+            .disabled(loaded == nil)
+
+            NavigationLink {
+                if let loaded { ChatVideoView(loaded: loaded) }
+            } label: {
+                VideoCard()
             }
             .buttonStyle(.plain)
             .disabled(loaded == nil)
@@ -192,6 +201,36 @@ private struct WrappedCard: View {
                 .fill(LinearGradient(colors: [Theme.surfaceDark, Theme.accentDark], startPoint: .topLeading, endPoint: .bottomTrailing))
         }
         .contentShape(.rect(cornerRadius: Theme.radiusXL))
+    }
+}
+
+/// The chat as a video: the moments the on-device AI picks, with captions.
+private struct VideoCard: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "film")
+                .font(.title2)
+                .foregroundStyle(Color(hex: "#f472b6"))
+                .frame(width: 48, height: 48)
+                .background(Color(hex: "#f472b6").opacity(0.14), in: .rect(cornerRadius: Theme.radiusMedium))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Video of the chat")
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Text("The moments, captioned on this iPhone")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.inkFaint)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
     }
 }
 
