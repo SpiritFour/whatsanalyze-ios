@@ -40,6 +40,13 @@ struct PaywallView: View {
         }
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
+        // "Already Pro on the web?" sits outside the store view: while
+        // StoreKit loads, or when it can't (offline, another region), the
+        // store view shows only a spinner or an error, and the link must
+        // still be there.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AlreadyProOnWebLink()
+        }
         .safeAreaInset(edge: .bottom) {
             if chatFingerprint != nil {
                 ProductView(id: ProductID.chatPDF) {
