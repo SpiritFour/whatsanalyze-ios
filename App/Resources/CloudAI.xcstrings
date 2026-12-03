@@ -1201,42 +1201,42 @@
         }
       }
     },
-    "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account, no tracking." : {
+    "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Chats bleiben auf diesem iPhone. Nur wenn du die Cloud-KI wählst, werden anonymisierte Auszüge gesendet, um die Auswertung zu schreiben: Wir speichern sie nicht, und der KI-Anbieter trainiert nicht damit. Kein Konto, kein Tracking."
+            "value" : "Deine Chats bleiben auf diesem iPhone. Nur wenn du die Cloud-KI wählst, werden anonymisierte Auszüge gesendet, um die Auswertung zu schreiben: Wir speichern sie nicht, und der KI-Anbieter trainiert nicht damit. Kein Konto."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account, no tracking."
+            "value" : "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus chats se quedan en este iPhone. Solo si eliges la IA en la nube se envían fragmentos anonimizados para escribir el análisis: no los guardamos y el proveedor de IA no entrena con ellos. Sin cuenta, sin rastreo."
+            "value" : "Tus chats se quedan en este iPhone. Solo si eliges la IA en la nube se envían fragmentos anonimizados para escribir el análisis: no los guardamos y el proveedor de IA no entrena con ellos. Sin cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tes discussions restent sur cet iPhone. Seulement si tu choisis l'IA dans le cloud, des extraits anonymisés sont envoyés pour écrire l'analyse : nous ne les conservons pas, et le fournisseur d'IA ne s'en sert pas pour s'entraîner. Pas de compte, pas de suivi."
+            "value" : "Tes discussions restent sur cet iPhone. Seulement si tu choisis l'IA dans le cloud, des extraits anonymisés sont envoyés pour écrire l'analyse : nous ne les conservons pas, et le fournisseur d'IA ne s'en sert pas pour s'entraîner. Pas de compte."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tue chat restano su questo iPhone. Solo se scegli l'IA nel cloud vengono inviati estratti anonimizzati per scrivere l'analisi: non li conserviamo, e il fornitore di IA non li usa per l'addestramento. Nessun account, nessun tracciamento."
+            "value" : "Le tue chat restano su questo iPhone. Solo se scegli l'IA nel cloud vengono inviati estratti anonimizzati per scrivere l'analisi: non li conserviamo, e il fornitore di IA non li usa per l'addestramento. Nessun account."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suas conversas ficam neste iPhone. Só se você escolher a IA na nuvem, trechos anonimizados são enviados para escrever a análise: não os guardamos, e o provedor de IA não treina com eles. Sem conta, sem rastreamento."
+            "value" : "Suas conversas ficam neste iPhone. Só se você escolher a IA na nuvem, trechos anonimizados são enviados para escrever a análise: não os guardamos, e o provedor de IA não treina com eles. Sem conta."
           }
         }
       }
