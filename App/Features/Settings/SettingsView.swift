@@ -42,7 +42,9 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
+                        if store.subscription != nil {
+                            Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
+                        }
                     } else {
                         Button {
                             showingPaywall = true
@@ -74,6 +76,7 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(restoring)
+                    WebProSettingsRows()
                 } header: {
                     Text("Pro")
                 } footer: {
@@ -87,8 +90,12 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Label("Your chats never leave this iPhone. No account, no upload.", systemImage: "lock.shield")
-                        .foregroundStyle(.secondary)
+                    Label {
+                        Text("Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account.", tableName: "CloudAI")
+                    } icon: {
+                        Image(systemName: "lock.shield")
+                    }
+                    .foregroundStyle(.secondary)
                     Toggle(isOn: $shareUsage) {
                         Text("Share anonymous usage")
                         Text("Which screens and features are used, never what a chat says.")

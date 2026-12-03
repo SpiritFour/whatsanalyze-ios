@@ -25,11 +25,11 @@ const nuxtComponents = new Map();
   }
 })(resolve(web, "components"), []);
 
-/** Every "mdi-…" icon name in the copied web files, for src/shims/VIcon.ts. */
+/** Every "mdi-…" icon name in the copied web files and the app's own pages, for src/shims/VIcon.ts. */
 function mdiIcons() {
   const id = "virtual:mdi-icons";
   const names = new Set();
-  (function scan(dir) {
+  const scan = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const file = join(dir, entry.name);
       if (entry.isDirectory()) scan(file);
@@ -37,7 +37,9 @@ function mdiIcons() {
         for (const m of readFileSync(file, "utf8").matchAll(/\bmdi-[a-z0-9]+(?:-[a-z0-9]+)*/g)) names.add(m[0]);
       }
     }
-  })(web);
+  };
+  scan(web);
+  scan(resolve(here, "src"));
   const camel = (name) => name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
   return {
     name: "mdi-icons",
@@ -94,6 +96,11 @@ export default defineConfig({
       { find: /^~\/components\/tools\/ToolDropzone\.vue$/, replacement: resolve(shims, "ToolDropzone.vue") },
       { find: /^~\/components\/(ai\/AiReport|library\/LibraryOffer)\.vue$/, replacement: resolve(shims, "Nothing.vue") },
       { find: /^~\/utils\/ai\/report(\.ts)?$/, replacement: resolve(shims, "aiReport.ts") },
+      // The cloud AI goes through the app, which adds who is asking; the AI
+      // coach's library and subscription are the app's (src/ai.ts).
+      { find: /^~\/utils\/ai\/cloudModel(\.ts)?$/, replacement: resolve(shims, "cloudModel.ts") },
+      { find: /^~\/stores\/subscription(\.ts)?$/, replacement: resolve(shims, "subscription.ts") },
+      { find: /^~\/composables\/useLibrary(\.ts)?$/, replacement: resolve(shims, "library.ts") },
       // AI: Apple's on-device model instead of a downloaded one; no Sentry.
       { find: /^@mlc-ai\/web-llm$/, replacement: resolve(shims, "webllm.ts") },
       { find: /^@sentry\/nuxt$/, replacement: resolve(shims, "sentry.ts") },
@@ -125,9 +132,12 @@ export default defineConfig({
             "piniaPluginPersistedstate",
             "useState",
             "useSubscribeLink",
+            "useNuxtApp",
           ],
         },
         { [resolve(web, "composables/useToolPage.ts")]: ["useToolBreadcrumbs", "useToolSchema", "useBreadcrumbSchema"] },
+        // The results' AI card and lenses hand the chat to the AI page by it.
+        { [resolve(web, "composables/useChatTool.ts")]: ["useSharedChat"] },
         { [resolve(web, "stores/wrapped/stats.ts")]: ["useStatsStore"] },
         { [resolve(web, "stores/wrapped/userDataStore.ts")]: ["useUserDataStore"] },
       ],
@@ -142,6 +152,7 @@ export default defineConfig({
       resolvers: [
         (name) => (name === "NuxtLink" || name === "ClientOnly" ? { name, from: resolve(shims, "nuxt.ts") } : undefined),
         (name) => (name === "VIcon" ? { name: "default", from: resolve(shims, "VIcon.ts") } : undefined),
+        (name) => (name === "VProgressLinear" ? { name: "default", from: resolve(shims, "VProgressLinear.ts") } : undefined),
         (name) => (toolStandIns[name] ? { name: toolStandIns[name], from: landing } : undefined),
         (name) => {
           const file = nuxtComponents.get(name.replace(/^Lazy(?=[A-Z])/, ""));

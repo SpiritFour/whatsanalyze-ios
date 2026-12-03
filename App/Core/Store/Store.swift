@@ -45,6 +45,12 @@ final class Store {
     private(set) var products: [Product] = []
     private(set) var access = AccessState()
     private(set) var subscription: ProSubscription?
+    /// Pro bought on whatsanalyze.com and unlocked here by email code
+    /// (`WebPro`): Pro in the app as App Store Pro is.
+    var webPro = false {
+        didSet { if webPro != oldValue { updatePro() } }
+    }
+    private var appStorePro = false
     private var listener: Task<Void, Never>?
 
     private let defaults = UserDefaults.standard
@@ -121,8 +127,8 @@ final class Store {
         } else {
             subscription = nil
         }
-        access.isPro = active != nil
-        defaults.set(access.isPro, forKey: Key.isPro)
+        appStorePro = active != nil
+        updatePro()
 
         // Chat unlocks from the purchase history. A chat whose only purchases
         // were refunded is locked again.
@@ -177,6 +183,11 @@ final class Store {
         }
         await transaction.finish()
         await refreshEntitlements()
+    }
+
+    private func updatePro() {
+        access.isPro = appStorePro || webPro
+        defaults.set(access.isPro, forKey: Key.isPro)
     }
 
     private func saveUnlocked(_ unlocked: Set<String>) {

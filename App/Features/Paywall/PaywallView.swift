@@ -33,6 +33,11 @@ struct PaywallView: View {
                     Label("Full chat PDFs, every design", systemImage: "doc.richtext")
                     Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
                     Label("Pro looks, fonts, covers and book layout", systemImage: "paintpalette")
+                    Label {
+                        Text("The full AI reading and the coach", tableName: "CloudAI")
+                    } icon: {
+                        Image(systemName: "sparkles")
+                    }
                 }
                 .font(.callout)
             }
