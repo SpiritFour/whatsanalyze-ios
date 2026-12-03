@@ -25,6 +25,8 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   marked), `analyzeLocally` and `AiReport.vue`. The site's model worker is
   replaced (`src/ai.ts`) by Apple's on-device model, answering the same
   chat-style requests through the `llm` message (`OnDeviceModel.swift`).
+  `show` takes `ask`, as the page takes `?ask=`: a ready-made question's id
+  or `year`, picked in the form.
 - Media: the photos, video posters and voice messages the app keeps with a
   chat are served at `wa-embed://app/media/<chat id>/` and handed to the PDF
   code as attachments read on demand (`src/pdfChat.ts`). A video, which the
@@ -33,13 +35,21 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   counter, word counter, heatmap, inactivity, losing interest, always texting
   first), verbatim, showing its results for the app's chat
   (`App/Features/Tools/ToolsView.swift`). `pdf.html` also makes the court
-  transcript (`renderCourtPdf`, the court-evidence and proof-of-relationship
-  PDF).
+  transcript (`renderCourtPdf`): the court-evidence and
+  proof-of-relationship pages are, on the site, a way in to that PDF, so in
+  the app's Tools both open the PDF screen's court transcript; the AI chat
+  analysis opens `ai.html`.
 - `analytics.html` — a chat's analysis (`App/Features/Analytics/AnalyticsView.swift`):
-  the cards of `components/charts/Results.vue`, for the web's own `Chat`.
-  In the app it sits under the chat's native header in one scroll: the page
-  reports its height (`height`) and is shown that tall.
-  Sharing a card goes to the app's share sheet.
+  the cards of `components/charts/Results.vue`, for the web's own `Chat`,
+  with its AI card (`AskAiCard.vue`) and "Look closer" lenses
+  (`ResultsLenses.vue`). In the app it sits under the chat's native header
+  in one scroll: the page reports its height (`height`) and is shown that
+  tall. Sharing a card goes to the app's share sheet.
+- Links to the website's AI page (`/tools/ai-chat-analyzer?ask=…`: the AI
+  card's chips, the lenses' AI buttons, Wrapped's last slide) open the app's
+  AI screen with that question: `NuxtLink`'s stand-in (`src/shims/nuxt.ts`)
+  posts `ai` with `{ ask }` when the app's screen takes it, after the link's
+  own click handler.
 - `src/shims/ToolDropzone.vue`, `landing.ts`, `VIcon.ts` — the tool pages'
   website-only parts: the upload box hands the page the app's chat (parsed
   and analysed by the site's own code); of the landing sections only the
@@ -79,7 +89,9 @@ bundle before building the app.
 - `src/AnalyticsApp.vue` holds a copy of the cards of
   `components/charts/Results.vue` (synced into `web/` for comparison). When
   the web changes them, copy that block again; new components it names must
-  be added to the entries in `scripts/sync-web.sh`.
+  be added to the entries in `scripts/sync-web.sh` (as `AskAiCard.vue` and
+  `ResultsLenses.vue` are), and composables the site auto-imports to
+  `vite.config.js` (as `useSharedChat`).
 
 Both blocks are marked in the files.
 
@@ -93,14 +105,21 @@ Both blocks are marked in the files.
   picture cut up: that one is about 2000 × 9500 px, beyond the 4096 × 4096 a
   canvas may have in iOS WebKit. The charts are finished at once before the
   pictures are taken, as a hidden web view may run their animation slowly.
-- The analysis has no download popup, share link, AI card or chat viewer:
-  the app has its own PDF screen, and the rest needs the website.
-- The tools: no AI tools (AI chat analyzer, same fight again, what to reply,
-  the coach; they need the website's backend or a downloaded model). The
-  results' AI next step and links to the website are hidden
+- The analysis has no download popup, share link or chat viewer: the app
+  has its own PDF screen, and the rest needs the website. Its AI chips and
+  lenses open the app's AI screen rather than the website's AI page.
+- The tools: the AI situation tools (same fight again, what to reply) and
+  the coach need the cloud AI, which the app doesn't have yet. On the tool
+  pages, the results' AI next step and links to the website are hidden
   (`src/ToolsApp.vue`, by the site's class names `.result__next` and
   `.next-step`).
+- The on-device reading (`utils/ai/onDevice`) asks for each slot with a
+  JSON schema (`response_format`); Apple's model answers in free text, not
+  held to it yet. Every slot is checked and falls back to a template, so a
+  slot it gets wrong costs a sentence, not the reading.
 - The court transcript fingerprints the export's `_chat.txt` (the app keeps
   only the chat's text) and includes no media.
 - Wrapped has no share links (they need the website's backend); the slide
-  cards' own share/save buttons still work. No site header or footer.
+  cards' own share/save buttons still work. No site header or footer. The
+  last slide's AI button closes the story and opens the AI screen, asking
+  about the year.
