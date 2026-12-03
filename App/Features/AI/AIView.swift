@@ -8,6 +8,11 @@ import UIKit
 /// leaves the iPhone. The latest reading is kept with the chat.
 struct AIView: View {
     let loaded: ChatLibrary.LoadedChat
+    /// The question to start with, as the website's AI page takes `?ask=`
+    /// (the analysis' AI chips and lenses, Wrapped's last slide): a
+    /// ready-made question's id, or `year`. The latest reading is shown
+    /// instead only if it answered that question.
+    var ask: String? = nil
 
     @Environment(ChatLibrary.self) private var library
     @State private var model = OnDeviceModel()
@@ -67,7 +72,8 @@ struct AIView: View {
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .task {
-            reading = library.reading(loaded.saved.id)
+            let saved = library.reading(loaded.saved.id)
+            reading = ask == nil || Self.askedPreset(saved) == ask ? saved : nil
             loadedReading = true
         }
     }
@@ -76,7 +82,12 @@ struct AIView: View {
         EmbedWebView(
             page: "ai.html",
             object: "WhatsAnalyzeAI",
-            request: ["text": loaded.text, "locale": WebEmbed.locale, "report": reading.map { $0 as Any } ?? NSNull()],
+            request: [
+                "text": loaded.text,
+                "locale": WebEmbed.locale,
+                "report": reading.map { $0 as Any } ?? NSNull(),
+                "ask": ask.map { $0 as Any } ?? NSNull(),
+            ],
             messages: ["report", "busy", "failed", "stop"],
             background: UIColor(hex: "#f5f5f7"),
             onMessage: { name, body, _ in
@@ -110,6 +121,13 @@ struct AIView: View {
                 Button("Open Settings") { UIApplication.shared.open(url) }
             }
         }
+    }
+
+    /// The ready-made question a kept reading answered (`asked.preset`).
+    private static func askedPreset(_ reading: String?) -> String? {
+        guard let data = reading?.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (json["asked"] as? [String: Any])?["preset"] as? String
     }
 
     /// What went wrong, in the app's words (the site's speak of its cloud AI).

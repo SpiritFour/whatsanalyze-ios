@@ -9,8 +9,13 @@ import WebKit
 ///
 /// It sits in the chat screen's own scroll, under the header and actions:
 /// the page does not scroll itself, it reports its height and is that tall.
+///
+/// The page's AI card and its "Look closer" lenses link to the website's AI
+/// analysis; in the app they open the AI screen with their question picked
+/// (`onAsk`, given the question's id as the site's `?ask=` names it).
 struct AnalyticsView: View {
     let loaded: ChatLibrary.LoadedChat
+    var onAsk: (_ ask: String?) -> Void = { _ in }
 
     @State private var rendered = false
     @State private var height: CGFloat = 0
@@ -20,7 +25,7 @@ struct AnalyticsView: View {
             page: "analytics.html",
             object: "WhatsAnalyzeAnalytics",
             request: ["text": loaded.text, "locale": WebEmbed.locale],
-            messages: ["rendered", "share", "height"],
+            messages: ["rendered", "share", "height", "ai"],
             background: UIColor(hex: "#f5f5f7"),
             scrolls: false,
             onMessage: { name, body, webView in
@@ -29,6 +34,7 @@ struct AnalyticsView: View {
                 case "height":
                     if let value = (body as? NSNumber)?.doubleValue, value > 0 { height = value }
                 case "share": Self.share(body, from: webView)
+                case "ai": onAsk((body as? [String: Any])?["ask"] as? String)
                 default: break
                 }
             },
