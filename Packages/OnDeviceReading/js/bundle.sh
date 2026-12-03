@@ -20,13 +20,15 @@ for f in pipeline.js tasks.js validate.js slices.js facts.js compose.js template
   [ -f "$SRC/$f" ] || { echo "error: $SRC/$f missing" >&2; exit 1; }
 done
 
-# Where the files came from: a git commit if SRC is in a checkout, else the
-# WEB_VERSION WebEmbed was synced at.
-if COMMIT=$(git -C "$SRC" rev-parse HEAD 2>/dev/null); then
-  SOURCE="SpiritFour/whatsanalyze $COMMIT ($(git -C "$SRC" log -1 --format=%cs))"
-else
-  SOURCE="WebEmbed/web at $(cut -d' ' -f1 "$REPO/WebEmbed/WEB_VERSION")"
-fi
+# Where the files came from: WebEmbed's copy is at the web commit in
+# WEB_VERSION; a whatsanalyze checkout says its own.
+case "$SRC/" in
+  "$REPO"/*) SOURCE="SpiritFour/whatsanalyze $(cut -d' ' -f1,2 "$REPO/WebEmbed/WEB_VERSION") (WebEmbed/web)" ;;
+  *)
+    COMMIT=$(git -C "$SRC" rev-parse HEAD)
+    SOURCE="SpiritFour/whatsanalyze $COMMIT ($(git -C "$SRC" log -1 --format=%cs))"
+    ;;
+esac
 
 "$ESBUILD" "$HERE/entry.js" \
   --bundle --format=iife --target=es2022 --charset=utf8 \

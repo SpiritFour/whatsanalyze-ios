@@ -24,6 +24,9 @@ packages:
     path: Packages/WhatsAnalyzeKit
   OnDeviceReading:
     path: Packages/OnDeviceReading
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: "13.0.0"
 
 targets:
   WhatsAnalyze:
@@ -47,7 +50,20 @@ targets:
       - package: WhatsAnalyzeKit
         product: ChatKit
       - package: OnDeviceReading
+      # Usage analytics (Telemetry.swift); Core: no advertising identifier.
+      - package: Firebase
+        product: FirebaseAnalyticsCore
       - target: WhatsAnalyzeShare
+    # Firebase: Debug builds report to the dev project (whatsanalyze-wrapped),
+    # Release to the live one. Analytics only reads GoogleService-Info.plist,
+    # so the file is picked when building, not at launch.
+    postBuildScripts:
+      - name: Firebase config
+        script: cp "${SCRIPT_INPUT_FILE_0}" "${SCRIPT_OUTPUT_FILE_0}"
+        inputFiles:
+          - $(SRCROOT)/Config/Firebase/GoogleService-Info-$(CONFIGURATION).plist
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist
     entitlements:
       path: App/WhatsAnalyze.entitlements
       properties:

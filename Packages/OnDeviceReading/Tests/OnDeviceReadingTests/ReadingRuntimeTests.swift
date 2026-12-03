@@ -152,7 +152,7 @@ func scriptedAnswer(_ prompt: String) -> String {
         }
     }
 
-    /// SpiritFour/whatsanalyze#568 at ffd5dcd5: compose.js names the one
+    /// SpiritFour/whatsanalyze#568 (still in web dev d9230b30): compose.js names the one
     /// who laughs most from `enough` (people with 20+ messages), which is
     /// empty in a short chat, so a short chat with many laughs throws
     /// "laugher is undefined" and gets no reading at all. Fix it in the web

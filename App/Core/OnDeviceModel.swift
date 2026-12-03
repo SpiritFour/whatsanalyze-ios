@@ -136,7 +136,7 @@ final class OnDeviceModel: NSObject, WKScriptMessageHandlerWithReply {
         }
 
         do {
-            let text = try await Self.respond(model: model, system: system, turns: turns, maxTokens: maxTokens, temperature: temperature)
+            let text = try await Self.respond(system: system, turns: turns, maxTokens: maxTokens, temperature: temperature, model: model)
             return (["content": text, "finish": "stop"], nil)
         } catch {
             return (nil, Self.describe(error))
@@ -150,7 +150,9 @@ final class OnDeviceModel: NSObject, WKScriptMessageHandlerWithReply {
 
     /// One answer, in a fresh session: each request carries all it needs,
     /// as the web code builds them for a model without memory.
-    nonisolated static func respond(model: any LanguageModel, system: String, turns: [Turn], maxTokens: Int?, temperature: Double?) async throws -> String {
+    /// `model` is the reading's model unless one is given (the chat video
+    /// asks with the default).
+    nonisolated static func respond(system: String, turns: [Turn], maxTokens: Int?, temperature: Double?, model: any LanguageModel = AIModelChoice.current.model) async throws -> String {
         let session = LanguageModelSession(model: model, instructions: system)
         let prompt = turns.count <= 1
             ? turns.last?.content ?? ""

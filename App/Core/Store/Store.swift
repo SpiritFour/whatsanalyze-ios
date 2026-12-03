@@ -3,17 +3,22 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Product identifiers, as created in App Store Connect.
+/// Product identifiers, as created in App Store Connect. The prices live
+/// there (and in `WhatsAnalyze.storekit` for the simulator), never in code:
+/// the paywall works out per-month prices and savings from the products.
 enum ProductID {
     /// Pro, auto-renewing. Mirrors the web's €9.99/month with the first month
-    /// at €4.99 (configure that as an introductory offer).
+    /// at €4.99 (an introductory offer: pay as you go, one month).
     static let proMonthly = "com.whatsanalyze.pro.month"
+    /// Pro for a year, €59.99: shown as "€5/month · Save 50%".
     static let proYearly = "com.whatsanalyze.pro.yearly"
     /// The full PDF of one chat, bought once (€7.99 on the web). A consumable:
     /// each purchase unlocks the chat it was started from.
     static let chatPDF = "com.whatsanalyze.pdf.chat"
 
     static let subscriptions = [proMonthly, proYearly]
+    /// The paywall's order: the yearly plan, the better deal, first.
+    static let paywallOrder = [proYearly, proMonthly]
     static let all = subscriptions + [chatPDF]
 }
 
@@ -40,6 +45,12 @@ final class Store {
     private(set) var products: [Product] = []
     private(set) var access = AccessState()
     private(set) var subscription: ProSubscription?
+    /// Pro bought on whatsanalyze.com and unlocked here by email code
+    /// (`WebPro`): Pro in the app as App Store Pro is.
+    var webPro = false {
+        didSet { if webPro != oldValue { updatePro() } }
+    }
+    private var appStorePro = false
     private var listener: Task<Void, Never>?
 
     private let defaults = UserDefaults.standard
@@ -116,8 +127,8 @@ final class Store {
         } else {
             subscription = nil
         }
-        access.isPro = active != nil
-        defaults.set(access.isPro, forKey: Key.isPro)
+        appStorePro = active != nil
+        updatePro()
 
         // Chat unlocks from the purchase history. A chat whose only purchases
         // were refunded is locked again.
@@ -149,9 +160,12 @@ final class Store {
         defaults.set(fingerprint, forKey: Key.pendingChat)
     }
 
-    /// Called by `.onInAppPurchaseCompletion` and by the updates listener.
-    func handle(_ result: VerificationResult<Transaction>) async {
+    /// Called by `.onInAppPurchaseCompletion` and by the updates listener;
+    /// `purchased` when it was just bought here (renewals and other devices'
+    /// purchases come through the listener and aren't counted again).
+    func handle(_ result: VerificationResult<Transaction>, purchased: Bool = false) async {
         guard case .verified(let transaction) = result else { return }
+        if purchased { Telemetry.purchased(transaction) }
         if transaction.productID == ProductID.chatPDF {
             let pending = defaults.string(forKey: Key.pendingChat)
             let fromToken = transaction.appAccountToken.flatMap(ChatUnlockToken.fingerprint(from:))
@@ -169,6 +183,11 @@ final class Store {
         }
         await transaction.finish()
         await refreshEntitlements()
+    }
+
+    private func updatePro() {
+        access.isPro = appStorePro || webPro
+        defaults.set(access.isPro, forKey: Key.isPro)
     }
 
     private func saveUnlocked(_ unlocked: Set<String>) {
