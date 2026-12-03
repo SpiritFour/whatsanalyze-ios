@@ -96,7 +96,7 @@ struct ChatDetailView: View {
                 NavigationLink {
                     if let loaded { AIView(loaded: loaded) }
                 } label: {
-                    ActionCard(title: "AI reading", text: "What the AI sees, on this iPhone", systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
+                    ActionCard(title: "AI reading", text: LocalizedStringKey(String(localized: "What the AI sees in your chat", table: "CloudAI")), systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
                 }
                 NavigationLink {
                     if let loaded { ToolsView(loaded: loaded) }

@@ -17,15 +17,19 @@ pages/tools/inactivity.vue pages/tools/losing-interest.vue pages/tools/always-te
 
 # AI: the on-device analysis (utils/ai/localModel.ts, the model swapped for
 # Apple's by src/ai.ts), what it reads (digest) and asks (questions,
-# prompts in functions/src/ai/insights.ts), and the report it shows.
+# prompts in functions/src/ai/insights.ts), the report it shows, and the
+# coach after a cloud reading (its cloud calls go through the app,
+# src/shims/cloudModel.ts).
 ai="utils/ai/localModel.ts utils/ai/digest.js utils/ai/questions.js utils/ai/sendReading.js \
-utils/ai/localErrors.js utils/ai/llm.worker.ts components/ai/AiReport.vue functions/src/ai/insights.ts"
+utils/ai/localErrors.js utils/ai/llm.worker.ts components/ai/AiReport.vue functions/src/ai/insights.ts \
+components/ai/AiCoach.vue utils/ai/coach.js utils/ai/cloudErrors.js"
 
 # What the app replaces with its own stand-ins (src/shims, vite.config.js):
 # the website's upload box and its landing-page sections, the AI report and
 # the library offer. Not copied, and neither is what only they import.
 export CLOSURE_EXCEPT="components/tools/ToolDropzone.vue \
 components/library/LibraryOffer.vue utils/ai/report.ts \
+utils/ai/cloudModel.ts stores/subscription.ts composables/useLibrary.ts \
 components/landing/LandingHero.vue components/landing/LandingCards.vue components/landing/LandingSteps.vue \
 components/landing/LandingFaq.vue components/landing/LandingCta.vue components/landing/LandingButton.vue \
 components/landing/LandingQuotes.vue components/landing/LandingDocMock.vue"

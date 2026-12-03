@@ -283,7 +283,7 @@ if (process.env.SHOTS) {
   await view.goto(`http://127.0.0.1:${port}/ai.html`);
   await view.waitForFunction(() => window.WhatsAnalyzeAI);
   await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text, locale: "en" });
-  await view.click(".run__button");
+  await view.click('.mode-card[data-mode="local"] .mode-card__btn');
   await view.waitForFunction(() => window.saved || window.failed, null, { timeout: 30_000 });
   const calls = await view.evaluate(() => window.calls.length);
   const failed = await view.evaluate(() => window.failed);
@@ -292,6 +292,58 @@ if (process.env.SHOTS) {
   // The people by their names again (the model saw placeholders only).
   if (failed || calls < 2 || problems.length || !/Emma/.test(reportShown) || !/Leo/.test(reportShown)) process.exitCode = 1;
   if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-ai.png"), fullPage: true });
+  await view.close();
+}
+
+// AI in the cloud: the page asks the app (`cloud`), which would add the Pro
+// proof and call the website. Faked here with a free preview in the
+// placeholders. What the page hands over must carry no real names.
+{
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
+  const problems = [];
+  view.on("pageerror", (e) => problems.push(e.message));
+  view.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  await view.addInitScript(() => {
+    window.sent = [];
+    window.saved = null;
+    window.webkit = { messageHandlers: {
+      ready: { postMessage() {} },
+      busy: { postMessage() {} },
+      report: { postMessage(json) { window.saved = json; } },
+      cloud: { postMessage(request) {
+        window.sent.push(request);
+        if (request.name !== "analyzeChatAi") return Promise.reject(new Error("not_subscribed"));
+        const item = (title) => ({ title, description: `${title}, as Person A and Person B show.` });
+        return Promise.resolve({
+          model: "fake",
+          insights: {
+            answer: "",
+            summary: "Person A and Person B plan breakfasts and trips.",
+            vibe: "Breakfast club",
+            topics: [item("Breakfast"), item("Trips")],
+            people: [{ name: "Person A", role: "The planner", style: "Short messages." }],
+            dynamics: [item("Warm"), item("Quick")],
+            highlights: ["The pancake morning"],
+          },
+          locked: { people: 1, dynamics: 1, topics: 1, highlights: 1 },
+        });
+      } },
+    } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/ai.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeAI);
+  await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text, locale: "en", pro: false, onDevice: "notEligible" });
+  await view.click('.mode-card[data-mode="cloud"] .mode-card__btn');
+  await view.waitForFunction(() => window.saved, null, { timeout: 30_000 });
+  const sent = await view.evaluate(() => JSON.stringify(window.sent.find((r) => r.name === "analyzeChatAi")?.data ?? null));
+  const saved = JSON.parse(await view.evaluate(() => window.saved));
+  const shown = await view.locator(".ai-page").innerText();
+  const leaked = /Emma|Leo/.test(sent);
+  console.log(`ai cloud: ${sent.length} bytes sent${leaked ? ", REAL NAMES SENT" : ""}, ranOn ${saved.ranOn}, locked ${JSON.stringify(saved.locked)}${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
+  if (leaked || !/Person A/.test(sent) || saved.ranOn !== "cloud" || !saved.locked || !/Emma/.test(shown) || problems.length) {
+    process.exitCode = 1;
+  }
+  if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-ai-cloud.png"), fullPage: true });
   await view.close();
 }
 

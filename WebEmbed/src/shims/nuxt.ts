@@ -19,10 +19,14 @@ export const useHead = () => {};
 
 /**
  * The website's subscribe page, which the AI report links to from a free
- * cloud preview's locked parts. The app makes no previews (its readings are
- * whole, on the device), so the link is never shown.
+ * cloud preview's locked parts. In the app it opens the app's own paywall
+ * (`NuxtLink` below): an app may not send anyone to buy on a website.
  */
-export const useSubscribeLink = () => computed(() => `${SITE}/subscribe`);
+export const useSubscribeLink = () => computed(() => SUBSCRIBE);
+const SUBSCRIBE = "/subscribe";
+
+/** Nuxt's app instance, as the AI coach asks it for `$functions`: the app calls them itself (shims/cloudModel.ts). */
+export const useNuxtApp = () => ({ $functions: null });
 
 /** Nuxt's shared state by key (useSharedChat on the tool pages). */
 const states = new Map<string, Ref<unknown>>();
@@ -59,6 +63,16 @@ export const NuxtLink = defineComponent({
     return () => {
       const target = props.to as string | { path?: string; query?: Record<string, unknown> };
       const to = typeof target === "string" ? target : String(target?.path ?? "");
+      // The subscribe page: the app's paywall (`unlock`), never the website's.
+      if (to.split(/[?#]/)[0].replace(/\/$/, "") === SUBSCRIBE) {
+        const unlock = (window as any).webkit?.messageHandlers?.unlock;
+        if (!unlock) return h("span", attrs, slots.default?.());
+        const open = (event: Event) => {
+          event.preventDefault();
+          unlock.postMessage(true);
+        };
+        return h("a", mergeProps(attrs, { href: "#", role: "button", onClick: open }), slots.default?.());
+      }
       const toApp = (window as any).webkit?.messageHandlers?.ai;
       if (toApp && AI_PAGE.test(to.split(/[?#]/)[0])) {
         const query = typeof target === "string" ? Object.fromEntries(new URL(target, SITE).searchParams) : (target?.query ?? {});

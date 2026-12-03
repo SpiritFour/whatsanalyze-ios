@@ -28,6 +28,11 @@ struct PaywallView: View {
                     Label("Full chat PDFs, every design", systemImage: "doc.richtext")
                     Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
                     Label("Pro looks, fonts, covers and book layout", systemImage: "paintpalette")
+                    Label {
+                        Text("The full AI reading and the coach", tableName: "CloudAI")
+                    } icon: {
+                        Image(systemName: "sparkles")
+                    }
                 }
                 .font(.callout)
             }
@@ -35,6 +40,13 @@ struct PaywallView: View {
         }
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
+        // "Already Pro on the web?" sits outside the store view: while
+        // StoreKit loads, or when it can't (offline, another region), the
+        // store view shows only a spinner or an error, and the link must
+        // still be there.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AlreadyProOnWebLink()
+        }
         .safeAreaInset(edge: .bottom) {
             if chatFingerprint != nil {
                 ProductView(id: ProductID.chatPDF) {
