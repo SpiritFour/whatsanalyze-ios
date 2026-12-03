@@ -801,6 +801,46 @@
         }
       }
     },
+    "The full AI reading and the coach" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ganze KI-Auswertung und der Coach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The full AI reading and the coach"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El análisis completo de la IA y el coach"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'analyse IA complète et le coach"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'analisi IA completa e il coach"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A análise completa da IA e o coach"
+          }
+        }
+      }
+    },
     "The full AI reading and the coach, with WhatsAnalyze Pro" : {
       "localizations" : {
         "de" : {
