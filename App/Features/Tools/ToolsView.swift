@@ -161,6 +161,7 @@ struct ToolsView: View {
         .navigationTitle("Tools")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
+        .screen("tools")
     }
 
     @ViewBuilder
@@ -233,6 +234,7 @@ struct ToolView: View {
         .navigationTitle(tool.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
+        .screen("tool_\(tool.rawValue)")
     }
 
     private func showPage() {

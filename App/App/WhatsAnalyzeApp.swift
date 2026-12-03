@@ -6,6 +6,10 @@ struct WhatsAnalyzeApp: App {
     @State private var store = Store()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        Telemetry.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

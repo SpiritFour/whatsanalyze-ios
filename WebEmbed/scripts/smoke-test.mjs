@@ -113,7 +113,11 @@ phone.on("pageerror", (e) => {
   process.exitCode = 1;
 });
 await phone.addInitScript(() => {
-  window.webkit = { messageHandlers: { ready: { postMessage() {} }, close: { postMessage() {} } } };
+  window.events = [];
+  window.webkit = { messageHandlers: {
+    ready: { postMessage() {} }, close: { postMessage() {} },
+    analytics: { postMessage(event) { window.events.push(event); } },
+  } };
 });
 await phone.goto(`http://127.0.0.1:${port}/wrapped.html`);
 await phone.waitForFunction(() => window.WhatsAnalyzeWrapped);
@@ -124,6 +128,10 @@ await phone.waitForSelector(".story-slide");
 const slides = await phone.locator(".story-progress__track").count();
 console.log(`wrapped: ${slides} slides`);
 if (slides < 5) process.exitCode = 1;
+// The site's analytics events reach the app's bridge (Telemetry.swift).
+const events = await phone.evaluate(() => window.events.map((event) => event.name));
+console.log(`wrapped analytics: ${[...new Set(events)].join(", ") || "none"}`);
+if (!events.includes("story_slide_view")) process.exitCode = 1;
 for (let index = 0; index < Math.min(slides, Number(process.env.SHOTS ?? 0)); index++) {
   await phone.waitForTimeout(1600);
   await phone.screenshot({ path: join(outDir, `smoke-wrapped-${String(index).padStart(2, "0")}.png`) });
