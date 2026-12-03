@@ -124,7 +124,7 @@ enum Runner {
         }
 
         var raw = ""
-        var error: String?
+        var noAnswer: String?
         var seconds = 0.0
         var outputTokens = 0
         do {
@@ -133,11 +133,11 @@ enum Runner {
             seconds = answer.seconds
             outputTokens = answer.outputTokens
         } catch let failure as RecoverableModelError {
-            error = failure.reason
+            noAnswer = failure.reason
         } catch {
             // One the app's reading wouldn't survive (unsupported language,
             // a quota): counted as no answer, with what it was.
-            error = "failed: \(String(describing: error).prefix(160))"
+            noAnswer = "failed: \(String(describing: error).prefix(160))"
         }
 
         let fields = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] ?? [:]
@@ -150,7 +150,7 @@ enum Runner {
             let inLanguage: Bool? = if let about { try await runtime.isInLanguage(about, lang: lang) } else { nil }
             let tone = fields["tone"] as? String
             return Outcome(
-                sample: excerpt.id, lang: lang, task: .slice, raw: raw, error: error,
+                sample: excerpt.id, lang: lang, task: .slice, raw: raw, error: noAnswer,
                 seconds: seconds, outputTokens: outputTokens,
                 slotsPassed: check.passed, slotsTotal: 4, issues: check.issues,
                 groundingIssues: grounding, inLanguage: inLanguage,
@@ -163,7 +163,7 @@ enum Runner {
             let grounding = if let note { try await runtime.groundingIssues(note, lang: lang, source: source, aliases: aliases) } else { [String]() }
             let inLanguage: Bool? = if let note { try await runtime.isInLanguage(note, lang: lang) } else { nil }
             return Outcome(
-                sample: excerpt.id, lang: lang, task: .answer, raw: raw, error: error,
+                sample: excerpt.id, lang: lang, task: .answer, raw: raw, error: noAnswer,
                 seconds: seconds, outputTokens: outputTokens,
                 slotsPassed: check.note == nil ? 0 : 1, slotsTotal: 1, issues: check.issues,
                 groundingIssues: grounding, inLanguage: inLanguage,

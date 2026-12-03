@@ -45,7 +45,11 @@ enum EvalModelID: String, CaseIterable, Codable, Sendable, CustomStringConvertib
                 _ = try await session.respond(to: "Say ok.", options: GenerationOptions(maximumResponseTokens: 4))
                 return .success(ReadingModel(model))
             } catch {
-                return .failure(Unmeasured("Private Cloud Compute refused the first request: \(error)"))
+                let text = String(describing: error)
+                let reason = text.contains("ModelManagerError error 1046") || text.contains("Code=1046")
+                    ? "ModelManagerError 1046, session not permitted; likely no Private Cloud Compute access granted yet"
+                    : String(text.prefix(160))
+                return .failure(Unmeasured("first request refused (\(reason))"))
             }
         case .qwen:
             let directory = ProcessInfo.processInfo.environment["READING_EVAL_QWEN_DIR"].map { URL(fileURLWithPath: $0) }
