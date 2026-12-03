@@ -59,3 +59,21 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             | xcbeautify
+
+      # Pull requests only: the app on a simulator, walked through by the UI
+      # smoke tests (UITests/), before anything reaches main and TestFlight.
+      - name: UI smoke tests (simulator)
+        if: github.event_name == 'pull_request'
+        env:
+          SIM_OUT: build/sim
+        run: scripts/sim.sh test
+      - name: Upload the test screenshots
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-smoke-tests
+          path: |
+            build/sim/screenshots
+            build/sim/SmokeTests.xcresult
+          retention-days: 14
+          if-no-files-found: ignore
