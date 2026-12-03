@@ -46,7 +46,7 @@ final class CloudAITests: XCTestCase {
         app.webViews.firstMatch.swipeDown()
 
         // The free preview: the verdict and a taste, the rest locked.
-        preview.tap()
+        tapWeb(preview)
         let locked = app.webViews.staticTexts["The full report has more"]
         XCTAssertTrue(locked.waitForExistence(timeout: 90), "no preview report")
         sleep(1)
@@ -58,7 +58,7 @@ final class CloudAITests: XCTestCase {
         // Unlock → the paywall → "Already Pro on the web?" → email → code.
         let unlock = app.webViews.buttons["Unlock the full report"].firstMatch
         XCTAssertTrue(unlock.waitForExistence(timeout: 10))
-        unlock.tap()
+        tapWeb(unlock)
         let webLink = app.buttons["paywall-web-unlock"]
         XCTAssertTrue(webLink.waitForExistence(timeout: 30), "no paywall link")
         sleep(2)
@@ -88,7 +88,7 @@ final class CloudAITests: XCTestCase {
         XCTAssertTrue(full.waitForExistence(timeout: 30), "no Pro cloud button")
         sleep(1)
         snapshot("ai-8-pro-choose")
-        full.tap()
+        tapWeb(full)
         XCTAssertTrue(app.webViews.staticTexts["Keep talking"].waitForExistence(timeout: 90), "no full report with coach")
         XCTAssertFalse(app.webViews.staticTexts["The full report has more"].exists, "still a preview")
         sleep(1)
@@ -96,14 +96,14 @@ final class CloudAITests: XCTestCase {
 
         // The coach: help with a reply, from Leo's side.
         let leo = app.webViews.buttons["Leo"].firstMatch
-        if leo.waitForExistence(timeout: 5) { leo.tap() }
+        if leo.waitForExistence(timeout: 5) { tapWeb(leo) }
         // The coach's kinds are radio buttons on the page.
-        app.webViews.descendants(matching: .any)["Help me reply"].firstMatch.tap()
+        tapWeb(app.webViews.descendants(matching: .any)["Help me reply"].firstMatch)
         let draft = app.webViews.textViews.firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 10))
         draft.tap()
         draft.typeText("can we finally meet on thursday or not")
-        app.webViews.buttons["Send"].tap()
+        tapWeb(app.webViews.buttons["Send"])
         XCTAssertTrue(
             app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Why:'")).firstMatch.waitForExistence(timeout: 60),
             "no coach reply"
@@ -202,6 +202,19 @@ final class CloudAITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the sample chat was not added")
             row.tap()
         }
+    }
+
+    /// A tap on the page lands only once the page has stopped scrolling:
+    /// XCUITest scrolls an element into view and taps while it still glides,
+    /// and the page never gets the tap. So scroll it on screen first, and let
+    /// it settle.
+    private func tapWeb(_ element: XCUIElement) {
+        let page = app.webViews.firstMatch
+        for _ in 0..<8 where !element.isHittable {
+            element.frame.minY > app.frame.midY ? page.swipeUp(velocity: .slow) : page.swipeDown(velocity: .slow)
+        }
+        sleep(1)
+        element.tap()
     }
 
     private func button(startingWith prefix: String) -> XCUIElement {
