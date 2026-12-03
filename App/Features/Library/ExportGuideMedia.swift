@@ -10,7 +10,12 @@ import UIKit
 ///   track, a few seconds long, cropped to the phone's screen.
 /// - Screenshots: `export-step-1` … `export-step-4` in `Assets.xcassets`
 ///   (folder `ExportGuide`), each cropped to the part of the screen its step
-///   is about, at least 3× (about 1000 px wide).
+///   is about, about 1000 px wide at 3×; `export-step-5` is WhatsAnalyze's
+///   "saved" confirmation, for the closing card.
+///
+/// The files come from Adrian's recording (3 Dec 2026) of the dummy group
+/// "John & Jane", with the profile photo and the share sheet's contact
+/// suggestions blurred; `scripts/export-guide-media.sh` cut the stills.
 ///
 /// While a file is missing, a Debug build shows a marked placeholder in its
 /// place and a Release build (TestFlight, the App Store) leaves the spot out,
@@ -20,9 +25,9 @@ enum ExportGuideMedia {
 
     static func screenshot(step: Int) -> UIImage? { UIImage(named: "export-step-\(step)") }
 
-    /// The recording's size on screen: an iPhone screen (1206 × 2622), 440
-    /// points tall, so the steps still show under it.
-    static let videoSize = CGSize(width: 440 * 1206 / 2622, height: 440)
+    /// The recording's size on screen: the loop's own shape (660 × 1434, an
+    /// iPhone screen), 440 points tall, so the steps still show under it.
+    static let videoSize = CGSize(width: 440 * 660 / 1434, height: 440)
     /// Width over height of a step's placeholder; real screenshots keep their own.
     static let screenshotPlaceholderAspect: CGFloat = 3 / 2
 
@@ -37,8 +42,9 @@ enum ExportGuideMedia {
         switch step {
         case 1: "Chats list, the dummy chat about to be opened"
         case 2: "The chat, its name at the top highlighted"
-        case 3: "Contact info scrolled down, Export Chat highlighted"
-        default: "Share sheet, WhatsAnalyze in the row of apps"
+        case 3: "The Export chat sheet, Without media highlighted"
+        case 4: "Share sheet, WhatsAnalyze in the row of apps"
+        default: "WhatsAnalyze's “saved” confirmation"
         }
     }
 }

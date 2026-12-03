@@ -7,10 +7,16 @@
 #   scripts/export-guide-media.sh video <recording> <start> <end>
 #       → App/Resources/ExportGuide/export-guide.mp4
 #         (no audio, 600 px wide, 30 fps, H.264, starts playing at once)
-#   scripts/export-guide-media.sh step <n> <recording> <time> <crop> [<ring>]
-#       → Assets.xcassets/ExportGuide/export-step-<n>.imageset
-#         <crop> and <ring> are WxH+X+Y in the recording's pixels; the ring,
-#         a teal rounded rectangle, marks what to tap.
+#   scripts/export-guide-media.sh step <n> <recording|image> <time|-> <crop> [<ring>]
+#       → Assets.xcassets/ExportGuide/export-step-<n>.imageset (a JPEG,
+#         1000 px wide). The source is the recording at <time>, or a still
+#         (.jpg/.png) already cut from it, with "-" for the time.
+#         <crop> and <ring> are WxH+X+Y in the source's pixels; the ring,
+#         a teal rounded rectangle, marks what to tap. Step 5 is the
+#         "saved" confirmation shown after the four steps.
+#
+# A loop that is already cut (H.264, no audio track, faststart) can simply be
+# copied to App/Resources/ExportGuide/export-guide.mp4.
 #
 # Times are seconds (12.4) or ffmpeg times (00:00:12.4). Needs ffmpeg and
 # ImageMagick (brew install ffmpeg imagemagick).
@@ -38,7 +44,10 @@ step() {
   [ -f "$ASSETS/Contents.json" ] || printf '{\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n' > "$ASSETS/Contents.json"
   TMP=$(mktemp -d)
   FRAME="$TMP/frame.png"
-  ffmpeg -loglevel error -y -ss "$TIME" -i "$REC" -frames:v 1 "$FRAME"
+  case "$REC" in
+    *.jpg|*.jpeg|*.png|*.JPG|*.JPEG|*.PNG) magick "$REC" "$FRAME" ;;
+    *) ffmpeg -loglevel error -y -ss "$TIME" -i "$REC" -frames:v 1 "$FRAME" ;;
+  esac
   if [ -n "$RING" ]; then
     # WxH+X+Y → the rectangle's corners, 6 px outside the target.
     set -- $(echo "$RING" | sed 's/[x+]/ /g')
@@ -46,13 +55,14 @@ step() {
     magick "$FRAME" -fill none -stroke "$ACCENT" -strokewidth 8 \
       -draw "roundrectangle $X0,$Y0 $X1,$Y1 24,24" "$FRAME"
   fi
-  magick "$FRAME" -crop "$CROP" +repage -strip "$SET/export-step-$N.png"
+  rm -f "$SET"/export-step-$N.*
+  magick "$FRAME" -crop "$CROP" +repage -resize '1000x>' -strip -quality 85 "$SET/export-step-$N.jpg"
   rm -rf "$TMP"
   cat > "$SET/Contents.json" <<EOF
 {
   "images" : [
     {
-      "filename" : "export-step-$N.png",
+      "filename" : "export-step-$N.jpg",
       "idiom" : "universal",
       "scale" : "3x"
     }
@@ -63,11 +73,11 @@ step() {
   }
 }
 EOF
-  ls -lh "$SET/export-step-$N.png"
+  ls -lh "$SET/export-step-$N.jpg"
 }
 
 case "${1:-}" in
   video) shift; video "$@" ;;
   step) shift; step "$@" ;;
-  *) sed -n '2,17p' "$0"; exit 1 ;;
+  *) sed -n '2,21p' "$0"; exit 1 ;;
 esac

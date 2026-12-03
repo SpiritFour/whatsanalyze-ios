@@ -54,18 +54,21 @@ struct ExportGuide: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add a chat in four taps")
+            Text("Add a chat in four steps")
                 .font(.title2.bold())
             ExportVideo()
                 .padding(.vertical, 8)
             GuideStep(number: 1, title: "Open the chat in WhatsApp",
                       text: "Any one-to-one chat or group.")
             GuideStep(number: 2, title: "Tap the chat's name at the top",
-                      text: "This opens the contact or group info.")
-            GuideStep(number: 3, title: "Scroll down, tap Export Chat",
-                      text: "Attach Media puts photos, videos and voice messages in your PDF. Without Media is faster; the analysis works either way.")
+                      text: "This opens the contact or group info. In a group, switch to Settings.")
+            GuideStep(number: 3, title: "Tap Export chat, then Without media",
+                      text: "It's near the end of the info. With all media puts photos, videos and voice messages in your PDF; without is faster, and the analysis works either way.")
             GuideStep(number: 4, title: "Pick WhatsAnalyze",
                       text: "Not in the row of apps? Swipe to the end, tap More and switch WhatsAnalyze on.")
+            // What the share sheet shows once it's done (image 5).
+            GuideStep(number: nil, image: 5, title: "Saved: come back to WhatsAnalyze",
+                      text: "The chat is waiting in your library: its analysis, a PDF and your Wrapped.")
         }
     }
 
@@ -105,16 +108,32 @@ struct ExportGuide: View {
 }
 
 /// One card of `LandingSteps.vue`: a numbered teal dot, a bold title, the
-/// text, and under them the step's screenshot.
+/// text, and under them the step's screenshot. Without a number it is the
+/// closing card, with a check mark.
 private struct GuideStep: View {
-    let number: Int
+    let number: Int?
+    /// Which `export-step-N` screenshot it shows; the step's number by default.
+    var image: Int?
     let title: LocalizedStringKey
     let text: LocalizedStringKey
+
+    init(number: Int?, image: Int? = nil, title: LocalizedStringKey, text: LocalizedStringKey) {
+        self.number = number
+        self.image = image
+        self.title = title
+        self.text = text
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 14) {
-                Text("\(number)")
+                Group {
+                    if let number {
+                        Text("\(number)")
+                    } else {
+                        Image(systemName: "checkmark")
+                    }
+                }
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(width: 34, height: 34)
@@ -129,7 +148,9 @@ private struct GuideStep: View {
                 }
                 Spacer(minLength: 0)
             }
-            StepScreenshot(step: number, title: title)
+            if let step = image ?? number {
+                StepScreenshot(step: step, title: title)
+            }
         }
         .padding(18)
         .background(Theme.surfaceDarkRaised, in: .rect(cornerRadius: Theme.radiusXL))
