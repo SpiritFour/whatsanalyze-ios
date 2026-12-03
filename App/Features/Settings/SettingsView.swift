@@ -14,6 +14,9 @@ struct SettingsView: View {
     @State private var showingPaywall = false
     @State private var restoring = false
     @State private var restoreMessage: String?
+    #if DEBUG
+    @AppStorage(AIModelChoice.storageKey) private var aiModel = AIModelChoice.onDevice.rawValue
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -84,6 +87,21 @@ struct SettingsView: View {
                 Section("Help") {
                     Button("How to add a chat from WhatsApp", systemImage: "questionmark.circle", action: onShowGuide)
                 }
+
+                #if DEBUG
+                // Debug builds only: release builds always read on the device.
+                Section {
+                    Picker("AI reading model", selection: $aiModel) {
+                        ForEach(AIModelChoice.allCases) { choice in
+                            Text(choice.title).tag(choice.rawValue)
+                        }
+                    }
+                } header: {
+                    Text(verbatim: "Developer")
+                } footer: {
+                    Text(verbatim: "Private Cloud Compute sends the excerpts to Apple's servers and needs Apple to grant the app access.")
+                }
+                #endif
 
                 Section {
                     Label("Your chats never leave this iPhone. No account, no upload, no tracking.", systemImage: "lock.shield")

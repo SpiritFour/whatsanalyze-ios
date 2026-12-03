@@ -22,6 +22,8 @@ settings:
 packages:
   WhatsAnalyzeKit:
     path: Packages/WhatsAnalyzeKit
+  OnDeviceReading:
+    path: Packages/OnDeviceReading
 
 targets:
   WhatsAnalyze:
@@ -44,6 +46,7 @@ targets:
     dependencies:
       - package: WhatsAnalyzeKit
         product: ChatKit
+      - package: OnDeviceReading
       - target: WhatsAnalyzeShare
     entitlements:
       path: App/WhatsAnalyze.entitlements

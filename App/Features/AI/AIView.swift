@@ -5,7 +5,8 @@ import UIKit
 /// The AI reading of a chat, on the device: the website's AI chat analysis
 /// (WebEmbed, `ai.html`: its questions, its reading in parts, its report),
 /// with Apple's on-device model (`OnDeviceModel`) doing the reading. Nothing
-/// leaves the iPhone. The latest reading is kept with the chat.
+/// leaves the iPhone (a debug build can pick Private Cloud Compute in
+/// Settings, and then says so here). The latest reading is kept with the chat.
 struct AIView: View {
     let loaded: ChatLibrary.LoadedChat
 
@@ -44,6 +45,17 @@ struct AIView: View {
                         resets += 1
                     }
                 }
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            if AIModelChoice.current.leavesDevice {
+                // Debug builds only (AIModelChoice.current).
+                Label("Debug: reading with Private Cloud Compute. Excerpts leave this iPhone.", systemImage: "cloud")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
