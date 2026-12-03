@@ -64,6 +64,10 @@ struct ChatDetailView: View {
             }
         }
         .task(id: id) {
+            // The task runs again whenever the screen reappears (back from
+            // the AI screen, the PDF, the tools). The chat is open already:
+            // loading it again would rebuild what is on screen.
+            guard loaded?.saved.id != id else { return }
             do {
                 loaded = try await library.load(id)
             } catch {
