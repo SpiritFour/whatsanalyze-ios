@@ -29,6 +29,7 @@ struct PaywallView: View {
                 Text(reason)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Full chat PDFs, every design", systemImage: "doc.richtext")
                     Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
