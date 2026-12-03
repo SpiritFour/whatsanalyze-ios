@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// SLOT — "Already Pro on the web?", under the paywall's subscribe button.
+/// SLOT — "Already Pro on the web?", under the paywall's list of what Pro
+/// includes, outside the part StoreKit loads, so it works offline too.
 ///
 /// Someone who subscribes on whatsanalyze.com unlocks the app with a code
 /// sent to their email. That flow is built separately (the cloud AI and
