@@ -12,9 +12,10 @@ import UIKit
 ///   of a relationship are the same court transcript, as on the website,
 ///   where both pages offer it.
 ///
-/// What the website's AI situation tools (same fight again, what to reply)
-/// need is the cloud AI: they join `.situations` with a `Screen` of their
-/// own once the app has it.
+/// The website's AI situation tools (same fight again, what to reply) open
+/// the AI screen as their pages open the website's AI page: with the
+/// "communicate better" question, and for what to reply the coach on reply
+/// help. They read with the anonymized cloud AI or on the device.
 enum ChatTool: String, CaseIterable, Identifiable {
     case aiChatAnalyzer = "ai-chat-analyzer"
     case inactivity
@@ -26,6 +27,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
     case proofOfRelationship = "proof-of-relationship"
     case alwaysTextingFirst = "always-texting-first"
     case losingInterest = "losing-interest"
+    case sameFightAgain = "same-fight-again"
+    case whatToReply = "what-to-reply"
 
     var id: String { rawValue }
 
@@ -46,6 +49,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
     enum Screen {
         case webPage
         case ai
+        /// The AI screen as one of the website's AI tools opens it.
+        case aiTool(ask: String)
         case pdf(PDFToolView.Document)
     }
 
@@ -53,13 +58,15 @@ enum ChatTool: String, CaseIterable, Identifiable {
         switch self {
         case .aiChatAnalyzer, .inactivity, .messageCounter, .wordCounter, .chatHeatmap: .analysis
         case .chatPDF, .courtEvidence, .proofOfRelationship: .pdf
-        case .alwaysTextingFirst, .losingInterest: .situations
+        case .alwaysTextingFirst, .losingInterest, .sameFightAgain, .whatToReply: .situations
         }
     }
 
     var screen: Screen {
         switch self {
         case .aiChatAnalyzer: .ai
+        // As the website's pages link the AI page: ?ask=better (&coach=reply).
+        case .sameFightAgain, .whatToReply: .aiTool(ask: "better")
         case .chatPDF: .pdf(.chatBook)
         case .courtEvidence, .proofOfRelationship: .pdf(.court)
         case .inactivity, .messageCounter, .wordCounter, .chatHeatmap, .alwaysTextingFirst, .losingInterest: .webPage
@@ -78,6 +85,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .proofOfRelationship: "Proof of relationship"
         case .losingInterest: "Losing interest?"
         case .alwaysTextingFirst: "Always texting first?"
+        case .sameFightAgain: LocalizedStringKey(String(localized: "Same fight again?", table: "CloudAI"))
+        case .whatToReply: LocalizedStringKey(String(localized: "What should I reply?", table: "CloudAI"))
         }
     }
 
@@ -93,6 +102,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .proofOfRelationship: "Your history together, for a visa or an authority"
         case .losingInterest: "What the last weeks of the chat show"
         case .alwaysTextingFirst: "Who starts, and how fast each replies"
+        case .sameFightAgain: LocalizedStringKey(String(localized: "Why it keeps happening, and what to try", table: "CloudAI"))
+        case .whatToReply: LocalizedStringKey(String(localized: "A calmer, clearer reply, in your voice", table: "CloudAI"))
         }
     }
 
@@ -108,6 +119,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .proofOfRelationship: "heart.text.square"
         case .losingInterest: "heart.slash"
         case .alwaysTextingFirst: "arrow.uturn.right"
+        case .sameFightAgain: "repeat"
+        case .whatToReply: "text.bubble"
         }
     }
 
@@ -124,6 +137,8 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .proofOfRelationship: Color(hex: "#fb7185")
         case .losingInterest: Color(hex: "#f472b6")
         case .alwaysTextingFirst: Color(hex: "#2dd4bf")
+        case .sameFightAgain: Color(hex: "#fb923c")
+        case .whatToReply: Color(hex: "#60a5fa")
         }
     }
 }
@@ -149,7 +164,7 @@ struct ToolsView: View {
                     Text(group.title)
                 } footer: {
                     if group == ChatTool.Group.allCases.last {
-                        Text("Everything is worked out on this iPhone; the chat never leaves it.")
+                        Text("Everything is worked out on this iPhone. The AI tools can also use the anonymized cloud AI, only when you choose it.", tableName: "CloudAI")
                     }
                 }
             }
@@ -168,6 +183,7 @@ struct ToolsView: View {
         switch tool.screen {
         case .webPage: ToolView(tool: tool, loaded: loaded)
         case .ai: AIView(loaded: loaded)
+        case .aiTool(let ask): AIView(loaded: loaded, ask: ask, tool: tool.rawValue)
         case .pdf(let document): PDFToolView(loaded: loaded, document: document)
         }
     }
