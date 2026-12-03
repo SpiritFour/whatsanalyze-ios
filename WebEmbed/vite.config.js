@@ -128,6 +128,8 @@ export default defineConfig({
           ],
         },
         { [resolve(web, "composables/useToolPage.ts")]: ["useToolBreadcrumbs", "useToolSchema", "useBreadcrumbSchema"] },
+        // The results' AI card and lenses hand the chat to the AI page by it.
+        { [resolve(web, "composables/useChatTool.ts")]: ["useSharedChat"] },
         { [resolve(web, "stores/wrapped/stats.ts")]: ["useStatsStore"] },
         { [resolve(web, "stores/wrapped/userDataStore.ts")]: ["useUserDataStore"] },
       ],

@@ -96,6 +96,11 @@ export const chatMessages = shallowRef<any[] | null>(null);
 export const savedReport = ref<any | null>(null);
 /** Ask from the app: start over with the form. */
 export const resetToken = ref(0);
+/**
+ * The question the app opened the page with (the results' AI chips and
+ * lenses, Wrapped's last slide), as the site's `?ask=`; set by ai.ts.
+ */
+export const askFromApp = ref<string | null>(null);
 </script>
 
 <script lang="ts" setup>
@@ -122,6 +127,7 @@ import {
   type AiLanguage,
 } from "~/functions/src/ai/insights";
 import { participantMessages } from "~/utils/utils";
+import { getTargetYear } from "~/utils/wrapped/dateUtils";
 import { native } from "./common";
 
 const { t, locale } = useI18n();
@@ -181,6 +187,22 @@ function askFor(names: Record<string, string>, anonymize: (_text: string) => str
   };
   return ask.me || ask.question || ask.background ? ask : undefined;
 }
+// As the page picks the question its link names (`?ask=`, in its onMounted).
+watch(
+  askFromApp,
+  (ask) => {
+    if (!ask) return;
+    if (presets.value.some((p) => p.id === ask)) {
+      question.value = ask;
+    } else if (ask === "year") {
+      // ?ask=year, from Wrapped: their year, asked in their words they can
+      // still change.
+      question.value = "custom";
+      customQuestion.value = t("wrappedAi.question", { year: getTargetYear() });
+    }
+  },
+  { immediate: true },
+);
 const language = computed<AiLanguage>(() =>
   locale.value in AI_LANGUAGES ? (locale.value as AiLanguage) : "en",
 );
@@ -215,10 +237,26 @@ async function run() {
   progress.value = null;
   native("busy", true);
   try {
-    const { digest, names, anonymize } = buildDigest(chatMessages.value, localTranscriptChars(APPLE));
+    const {
+      digest,
+      names,
+      anonymize,
+      messages: anonymized,
+      counts,
+    } = buildDigest(chatMessages.value, localTranscriptChars(APPLE));
     if (!digest.totalMessages) throw new Error("no_messages");
     const ask = askFor(names, anonymize);
-    const local = await analyzeLocally(APPLE, digest, language.value, (p) => (progress.value = p), ask);
+    // As the page: the preset picks which counts and excerpt answer it, and
+    // the counts make the reading's numbers match the results page's.
+    const local = await analyzeLocally(
+      APPLE,
+      digest,
+      language.value,
+      (p) => (progress.value = p),
+      ask && { ...ask, preset: askedPreset.value },
+      anonymized,
+      counts,
+    );
     const made = {
       kind: "ai",
       version: 1,

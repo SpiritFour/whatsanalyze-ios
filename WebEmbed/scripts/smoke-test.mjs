@@ -174,6 +174,47 @@ if (process.env.SHOTS) {
   await view.close();
 }
 
+// The results' AI chips and lenses open the app's AI screen: each posts
+// `ai` with the question its link to the website's AI page names.
+{
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
+  const problems = [];
+  view.on("pageerror", (e) => problems.push(e.message));
+  view.on("console", (m) => (m.type() === "error" || m.text().startsWith("v-icon")) && problems.push(m.text()));
+  await view.addInitScript(() => {
+    window.rendered = false;
+    window.asked = [];
+    window.webkit = { messageHandlers: {
+      ready: { postMessage() {} },
+      rendered: { postMessage() { window.rendered = true; } },
+      share: { postMessage() {} },
+      ai: { postMessage(body) { window.asked.push(body); } },
+    } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/analytics.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeAnalytics);
+  await view.evaluate((request) => window.WhatsAnalyzeAnalytics.show(request), { text, locale: "en" });
+  await view.waitForFunction(() => window.rendered);
+  const chips = view.locator(".ask-ai__chip");
+  await chips.first().waitFor();
+  const chipCount = await chips.count();
+  await chips.first().click();
+  const lensChips = view.locator(".lenses__chip");
+  await lensChips.nth(0).click();
+  await view.locator(".lenses__ai").click();
+  await lensChips.nth(1).click();
+  const lensBody = await view.locator(".lenses__body").innerText();
+  await view.locator(".lenses__ai").click();
+  if (process.env.SHOTS) await view.locator(".lenses").screenshot({ path: join(outDir, "smoke-lenses.png") });
+  const asked = await view.evaluate(() => window.asked.map((a) => a.ask).join(","));
+  const url = view.url();
+  console.log(`results AI: ${chipCount} chips, lenses asked ${asked}${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
+  if (chipCount !== 5 || asked !== "into,effort,worried" || !lensBody.trim() || !url.endsWith("/analytics.html") || problems.length) {
+    process.exitCode = 1;
+  }
+  await view.close();
+}
+
 // The PDF tool's live preview.
 {
   const view = await browser.newPage({ viewport: { width: 361, height: 420 }, deviceScaleFactor: 2 });
@@ -199,16 +240,16 @@ if (process.env.SHOTS) {
   await view.close();
 }
 
-// AI: the site's on-device analysis, with the app's model faked by the
-// website's own sample reading (Apple's model only runs on a device).
+// AI: the site's on-device analysis, with the app's model faked (Apple's
+// model only runs on a device). The pipeline (utils/ai/onDevice) counts in
+// code and asks the model only to fill short slots held to a schema; the
+// fake fills them as a model would, and the report is composed from both.
 {
-  const reading = JSON.parse(await readFile(resolve(here, "web/static/sample/ai/en.json"), "utf8").catch(() => "null"))
-    ?.readings?.none ?? { summary: "A chat.", vibe: "warm", topics: [], people: [], dynamics: [], highlights: [], answer: "" };
   const view = await browser.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
   const problems = [];
   view.on("pageerror", (e) => problems.push(e.message));
   view.on("console", (m) => m.type() === "error" && problems.push(m.text()));
-  await view.addInitScript((reading) => {
+  await view.addInitScript(() => {
     window.calls = [];
     window.saved = null;
     window.failed = null;
@@ -218,14 +259,19 @@ if (process.env.SHOTS) {
       stop: { postMessage() {} },
       report: { postMessage(json) { window.saved = json; } },
       failed: { postMessage(f) { window.failed = f; } },
-      // As the app's model: notes for each part, then the report as JSON.
+      // As the app's model: each slot task answered with its JSON.
       llm: { postMessage(request) {
         window.calls.push(request);
-        const wantsReport = !!request.response_format;
-        return Promise.resolve({ content: wantsReport ? JSON.stringify(reading) : "Notes: they plan trips and joke a lot.", finish: "stop" });
+        const system = request.messages?.[0]?.content ?? "";
+        const answer = system.startsWith("You read one short excerpt")
+          ? { topic: "Pancakes for breakfast", about: "They plan a lazy breakfast together.", tone: "warm", moment: 1 }
+          : system.startsWith("You help answer")
+            ? { note: "They make plans together and look forward to them." }
+            : null;
+        return Promise.resolve({ content: answer ? JSON.stringify(answer) : "They plan trips and joke a lot.", finish: "stop" });
       } },
     } };
-  }, reading);
+  });
   await view.goto(`http://127.0.0.1:${port}/ai.html`);
   await view.waitForFunction(() => window.WhatsAnalyzeAI);
   await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text, locale: "en" });
@@ -235,8 +281,28 @@ if (process.env.SHOTS) {
   const failed = await view.evaluate(() => window.failed);
   const reportShown = (await view.locator(".report-summary").count()) ? await view.locator(".report-summary").innerText() : "";
   console.log(`ai: ${calls} model calls, ${failed ? `failed ${JSON.stringify(failed)}` : "report saved"}${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
-  if (failed || calls < 2 || problems.length || !reportShown.includes(reading.summary.slice(0, 30))) process.exitCode = 1;
+  // The people by their names again (the model saw placeholders only).
+  if (failed || calls < 2 || problems.length || !/Emma/.test(reportShown) || !/Leo/.test(reportShown)) process.exitCode = 1;
   if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-ai.png"), fullPage: true });
+  await view.close();
+}
+
+// AI: opened from the results or Wrapped with a question, the form has it
+// picked, as the site's `?ask=` does.
+for (const [ask, expected] of [["effort", "chip"], ["year", "custom"]]) {
+  const view = await browser.newPage({ viewport: { width: 393, height: 852 } });
+  await view.addInitScript(() => {
+    window.webkit = { messageHandlers: { ready: { postMessage() {} } } };
+  });
+  await view.goto(`http://127.0.0.1:${port}/ai.html`);
+  await view.waitForFunction(() => window.WhatsAnalyzeAI);
+  await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text, locale: "en", ask });
+  await view.waitForTimeout(100);
+  const picked = await view.locator(".chip--on").allInnerTexts();
+  const typed = (await view.locator("textarea.ask__input").first().inputValue().catch(() => "")) || "";
+  console.log(`ai ask=${ask}: picked ${JSON.stringify(picked)}${typed ? `, asks "${typed}"` : ""}`);
+  const ok = expected === "custom" ? picked.length === 1 && /20\d\d/.test(typed) : picked.length === 1 && !typed;
+  if (!ok) process.exitCode = 1;
   await view.close();
 }
 

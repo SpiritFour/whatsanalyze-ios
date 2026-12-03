@@ -45,6 +45,7 @@ components/charts/Card.vue components/charts/LineChart.vue components/charts/Tex
 components/highlights/Section.vue components/charts/FunFacts.vue components/GroupOthers.vue \
 components/charts/DonughtChart.vue components/charts/BarChart.vue components/charts/RadarChart.vue \
 components/charts/WordCloud.vue components/charts/EmojiCloud.vue components/Share.vue \
+components/ai/AskAiCard.vue components/charts/ResultsLenses.vue \
 assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs \
 $tools $ai"
 

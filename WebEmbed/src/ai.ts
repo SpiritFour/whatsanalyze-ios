@@ -6,13 +6,14 @@
  * utils/ai/localModel.ts — its prompts, its reading in parts, its checks —
  * runs as it does on the site.
  *
- * Native calls `window.WhatsAnalyzeAI.show({ text, locale, report? })`;
- * `reset()` starts a new reading. The page posts `report` (to keep it),
- * `busy` and `failed`.
+ * Native calls `window.WhatsAnalyzeAI.show({ text, locale, report?, ask? })`;
+ * `ask` picks the question, as the site's `?ask=` does (a preset's id, or
+ * `year` from Wrapped). `reset()` starts a new reading. The page posts
+ * `report` (to keep it), `busy` and `failed`.
  */
 import { createApp, markRaw } from "vue";
 import { createPinia } from "pinia";
-import AiApp, { chatMessages, resetToken, savedReport } from "./AiApp.vue";
+import AiApp, { askFromApp, chatMessages, resetToken, savedReport } from "./AiApp.vue";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
 import { createWebI18n, native, parseChatText, useLocale } from "./common";
@@ -50,10 +51,11 @@ createApp(AiApp).use(createPinia()).use(i18n).mount("#app");
 let lastReset = 0;
 
 (window as any).WhatsAnalyzeAI = {
-  async show(request: { text: string; locale: string; report?: string | null }): Promise<boolean> {
+  async show(request: { text: string; locale: string; report?: string | null; ask?: string | null }): Promise<boolean> {
     useLocale(i18n, request.locale);
     chatMessages.value = markRaw(await parseChatText(request.text));
     savedReport.value = request.report ? JSON.parse(request.report) : null;
+    askFromApp.value = request.ask ?? null;
     return true;
   },
   reset() {
