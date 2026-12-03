@@ -57,6 +57,13 @@ Release builds call the live project's functions, Debug builds the dev
 project's (`CloudFunctions.baseURL`), which also accepts purchases made with
 the StoreKit configuration file.
 
+The calls are Firebase's callable protocol over plain HTTPS, not the
+Firebase SDK. The app's Firebase (whatsanalyze-ios#3) is FirebaseAnalyticsCore
+only, with the same split (Debug → whatsanalyze-wrapped, Release →
+whatsanalyze-80665). The Functions SDK would be one more package product for
+nothing yet; it becomes worth it if App Check is turned on for the functions,
+and then only `CloudFunctions.call` changes.
+
 ## App Store privacy label
 
 It said "Data Not Collected". With the cloud AI and the unlock, declare
