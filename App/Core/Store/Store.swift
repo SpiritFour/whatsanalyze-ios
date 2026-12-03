@@ -154,9 +154,12 @@ final class Store {
         defaults.set(fingerprint, forKey: Key.pendingChat)
     }
 
-    /// Called by `.onInAppPurchaseCompletion` and by the updates listener.
-    func handle(_ result: VerificationResult<Transaction>) async {
+    /// Called by `.onInAppPurchaseCompletion` and by the updates listener;
+    /// `purchased` when it was just bought here (renewals and other devices'
+    /// purchases come through the listener and aren't counted again).
+    func handle(_ result: VerificationResult<Transaction>, purchased: Bool = false) async {
         guard case .verified(let transaction) = result else { return }
+        if purchased { Telemetry.purchased(transaction) }
         if transaction.productID == ProductID.chatPDF {
             let pending = defaults.string(forKey: Key.pendingChat)
             let fromToken = transaction.appAccountToken.flatMap(ChatUnlockToken.fingerprint(from:))

@@ -87,7 +87,7 @@ export default defineConfig({
   publicDir: resolve(web, "static"),
   resolve: {
     alias: [
-      // Stand-ins first: the app sends no analytics and has no share links.
+      // Stand-ins first: analytics go to the app, and it has no share links.
       { find: /^~\/composables\/useAnalytics(\.ts)?$/, replacement: resolve(shims, "analytics.ts") },
       { find: /^~\/utils\/wrapped\/sharing\/firestore(\.ts)?$/, replacement: resolve(shims, "firestore.ts") },
       // Tool pages: the app hands them its chat, and shows no AI or library offers.

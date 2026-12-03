@@ -12,6 +12,8 @@ struct PaywallView: View {
     /// The chat a one-time purchase would unlock; nil offers Pro only.
     var chatFingerprint: String?
     var reason: LocalizedStringKey = "Unlock everything WhatsAnalyze can do"
+    /// Where it was opened from, for analytics.
+    var source = "other"
 
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -73,13 +75,14 @@ struct PaywallView: View {
             Store.purchaseOptions(for: product, chatFingerprint: chatFingerprint)
         }
         .onInAppPurchaseStart { product in
+            Telemetry.checkoutStarted(product)
             if product.id == ProductID.chatPDF {
                 store.willPurchaseChat(fingerprint: chatFingerprint)
             }
         }
         .onInAppPurchaseCompletion { _, result in
             if case .success(.success(let verification)) = result {
-                await store.handle(verification)
+                await store.handle(verification, purchased: true)
                 dismiss()
             }
         }
@@ -92,6 +95,8 @@ struct PaywallView: View {
                 Button("Close") { dismiss() }
             }
         }
+        .screen("paywall")
+        .onAppear { Telemetry.paywallViewed(source) }
     }
 }
 

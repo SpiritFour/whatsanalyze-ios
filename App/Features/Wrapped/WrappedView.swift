@@ -70,9 +70,10 @@ struct WrappedView: View {
             }
         }
         .sheet(isPresented: $showingPaywall) {
-            NavigationStack { PaywallView(reason: "Unwrap as many chats as you like") }
+            NavigationStack { PaywallView(reason: "Unwrap as many chats as you like", source: "wrapped") }
                 .preferredColorScheme(.light)
         }
+        .screen("wrapped")
     }
 
     /// Plays it, counting it against the free stories if it is not free.

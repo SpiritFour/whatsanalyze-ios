@@ -48,8 +48,9 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
   (the icons the copied files name, found at build time). `sync-web.sh` does
   not copy what these replace (`CLOSURE_EXCEPT`).
 - `src/shims/` — stand-ins for what only the website has: Nuxt's runtime
-  (`useLocalePath`, `NuxtLink`, …), analytics (none in the app) and Firestore
-  share links (the app is offline). `vite.config.js` recreates Nuxt's
+  (`useLocalePath`, `NuxtLink`, …), `window.gtag` (the site's analytics events
+  go to the app's Firebase, `Telemetry.swift`) and Firestore share links (the
+  web views are offline). `vite.config.js` recreates Nuxt's
   auto-imports and component names.
 
 The app serves the built files from its bundle through the private

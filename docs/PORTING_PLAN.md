@@ -49,7 +49,8 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `composables/useOneTimePurchase.ts` (`unlocksChat`) | `Store` + `ChatUnlockToken` | ✅ consumable naming its chat in `appAccountToken`; restored from the purchase history |
 | `stores/wrapped/uploadAccessStore.ts` | `AccessState.wrappedChats` | ✅ 3 free chats in total (the web had 1/day) |
 | `i18n/` (en, de, es, fr, it, pt) | web views: the web's own · native: `Localizable.xcstrings` | ⏳ native screens English only, so other languages mix |
-| `composables/useAnalytics.ts` (GA4), Sentry | — | ❌ none: "Data Not Collected" |
+| `composables/useAnalytics.ts` (GA4) | `Telemetry.swift` (Firebase Analytics, same GA4 property) | ✅ the web views send the site's own events; the app logs its own under the site's names; switch in Settings |
+| Sentry | — | ❌ no crash reporting |
 
 ## Paywall matrix
 
@@ -89,12 +90,13 @@ show is decided by the web code (`designForAccess`), as on the website.
 2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
    i18n), so the app has one language.
 3. **Large chats:** measure 100k+ message exports in all three web views.
-4. **Release:** App Store screenshots, privacy label "Data Not Collected",
-   App Review notes explaining WhatsApp export; keep the free-Wrapped count in
-   the Keychain (UserDefaults resets on reinstall).
+4. **Release:** the App Store Connect checklist in the README ("Before the
+   first App Store release": privacy label, privacy policy, purchases, review
+   notes, screenshots); keep the free-Wrapped count in the Keychain
+   (UserDefaults resets on reinstall).
 
 ## Decisions taken
 - Bundle id: `com.whatsanalyze.app`.
 - One-time purchase: per-chat consumable (web parity).
 - Wrapped: 3 different chats free in total, then Pro.
-- No analytics or crash-reporting SDK.
+- Analytics: Firebase Analytics (`FirebaseAnalyticsCore`, no advertising ID, no tracking prompt) into the website's GA4 property as its own iOS stream, with the website's event names. No crash-reporting SDK.
