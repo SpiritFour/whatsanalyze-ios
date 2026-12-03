@@ -20,10 +20,9 @@ enum ExportGuideMedia {
 
     static func screenshot(step: Int) -> UIImage? { UIImage(named: "export-step-\(step)") }
 
-    /// Width over height of the recording: an iPhone screen.
-    static let videoAspect: CGFloat = 1206 / 2622
-    /// The tallest the recording is drawn, so the steps still show under it.
-    static let videoMaxHeight: CGFloat = 440
+    /// The recording's size on screen: an iPhone screen (1206 × 2622), 440
+    /// points tall, so the steps still show under it.
+    static let videoSize = CGSize(width: 440 * 1206 / 2622, height: 440)
     /// Width over height of a step's placeholder; real screenshots keep their own.
     static let screenshotPlaceholderAspect: CGFloat = 3 / 2
 
@@ -54,8 +53,7 @@ struct ExportVideo: View {
     var body: some View {
         if let url = ExportGuideMedia.video {
             LoopingVideo(url: url, isPlaying: playing && scenePhase == .active)
-                .aspectRatio(ExportGuideMedia.videoAspect, contentMode: .fit)
-                .frame(maxHeight: ExportGuideMedia.videoMaxHeight)
+                .frame(width: ExportGuideMedia.videoSize.width, height: ExportGuideMedia.videoSize.height)
                 .clipShape(.rect(cornerRadius: 28))
                 .overlay(RoundedRectangle(cornerRadius: 28).strokeBorder(Theme.borderInvert, lineWidth: 1))
                 .overlay(alignment: .bottomTrailing) {
@@ -77,8 +75,7 @@ struct ExportVideo: View {
                 title: "Screen recording of the whole export",
                 note: "Silent loop, a few seconds, dummy chat"
             )
-            .aspectRatio(ExportGuideMedia.videoAspect, contentMode: .fit)
-            .frame(maxHeight: ExportGuideMedia.videoMaxHeight)
+            .frame(width: ExportGuideMedia.videoSize.width, height: ExportGuideMedia.videoSize.height)
             .frame(maxWidth: .infinity)
         }
     }
