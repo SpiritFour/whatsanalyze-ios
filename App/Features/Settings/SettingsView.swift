@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var showingPaywall = false
     @State private var restoring = false
     @State private var restoreMessage: String?
+    @State private var shareUsage = Telemetry.isEnabled
 
     var body: some View {
         NavigationStack {
@@ -41,7 +42,9 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
+                        if store.subscription != nil {
+                            Button("Manage subscription", systemImage: "creditcard") { managingSubscription = true }
+                        }
                     } else {
                         Button {
                             showingPaywall = true
@@ -73,6 +76,7 @@ struct SettingsView: View {
                         }
                     }
                     .disabled(restoring)
+                    WebProSettingsRows()
                 } header: {
                     Text("Pro")
                 } footer: {
@@ -86,8 +90,17 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Label("Your chats never leave this iPhone. No account, no upload, no tracking.", systemImage: "lock.shield")
-                        .foregroundStyle(.secondary)
+                    Label {
+                        Text("Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account.", tableName: "CloudAI")
+                    } icon: {
+                        Image(systemName: "lock.shield")
+                    }
+                    .foregroundStyle(.secondary)
+                    Toggle(isOn: $shareUsage) {
+                        Text("Share anonymous usage")
+                        Text("Which screens and features are used, never what a chat says.")
+                    }
+                    .onChange(of: shareUsage) { _, on in Telemetry.isEnabled = on }
                     Link(destination: URL(string: "https://whatsanalyze.com")!) {
                         Label("whatsanalyze.com", systemImage: "globe")
                     }
@@ -110,7 +123,7 @@ struct SettingsView: View {
             }
             .manageSubscriptionsSheet(isPresented: $managingSubscription)
             .sheet(isPresented: $showingPaywall) {
-                NavigationStack { PaywallView() }
+                NavigationStack { PaywallView(source: "settings") }
             }
             // Cancelled or changed in the subscriptions sheet.
             .onChange(of: managingSubscription) { _, open in
@@ -122,6 +135,7 @@ struct SettingsView: View {
                 Text(restoreMessage ?? "")
             }
         }
+        .screen("settings")
     }
 
     private func restore() async {

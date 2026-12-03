@@ -11,6 +11,10 @@ struct ChatDetailView: View {
     @State private var loaded: ChatLibrary.LoadedChat?
     @State private var failure: String?
     @State private var showingWrapped = false
+    /// The AI screen, opened from the analysis or Wrapped with a question.
+    @State private var aiQuestion: AIQuestion?
+    /// Asked on Wrapped's last slide: opened once the story has closed.
+    @State private var askAfterWrapped: AIQuestion?
 
     var body: some View {
         Group {
@@ -28,7 +32,9 @@ struct ChatDetailView: View {
                     .padding(.top, 8)
 
                     if let loaded {
-                        AnalyticsView(loaded: loaded)
+                        AnalyticsView(loaded: loaded) { ask in
+                            aiQuestion = AIQuestion(ask: ask)
+                        }
                     } else {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 240)
@@ -40,18 +46,35 @@ struct ChatDetailView: View {
         .navigationTitle(library.chat(id: id)?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
-        .fullScreenCover(isPresented: $showingWrapped) {
+        .fullScreenCover(isPresented: $showingWrapped, onDismiss: {
+            if let ask = askAfterWrapped {
+                askAfterWrapped = nil
+                aiQuestion = ask
+            }
+        }) {
             if let loaded {
-                WrappedView(loaded: loaded)
+                WrappedView(loaded: loaded) { ask in
+                    askAfterWrapped = AIQuestion(ask: ask)
+                }
+            }
+        }
+        .navigationDestination(item: $aiQuestion) { question in
+            if let loaded {
+                AIView(loaded: loaded, ask: question.ask)
             }
         }
         .task(id: id) {
+            // The task runs again whenever the screen reappears (back from
+            // the AI screen, the PDF, the tools). The chat is open already:
+            // loading it again would rebuild what is on screen.
+            guard loaded?.saved.id != id else { return }
             do {
                 loaded = try await library.load(id)
             } catch {
                 failure = error.localizedDescription
             }
         }
+        .screen("chat")
     }
 
     private var actions: some View {
@@ -73,13 +96,21 @@ struct ChatDetailView: View {
                 NavigationLink {
                     if let loaded { AIView(loaded: loaded) }
                 } label: {
-                    ActionCard(title: "AI reading", text: "What the AI sees, on this iPhone", systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
+                    ActionCard(title: "AI reading", text: LocalizedStringKey(String(localized: "What the AI sees in your chat", table: "CloudAI")), systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
                 }
                 NavigationLink {
                     if let loaded { ToolsView(loaded: loaded) }
                 } label: {
                     ActionCard(title: "Tools", text: "Counters, heatmap, who texts first", systemImage: "square.grid.2x2", tint: Color(hex: "#38bdf8"))
                 }
+            }
+            .buttonStyle(.plain)
+            .disabled(loaded == nil)
+
+            NavigationLink {
+                if let loaded { ChatVideoView(loaded: loaded) }
+            } label: {
+                VideoCard()
             }
             .buttonStyle(.plain)
             .disabled(loaded == nil)
@@ -96,6 +127,15 @@ struct ChatDetailView: View {
         if access.freeWrappedLeft == 0 { return "Pro: your free stories are used" }
         return "\(access.freeWrappedLeft) of \(Feature.freeWrappedChats) free stories left"
     }
+}
+
+/// The AI screen opened for a question, as the website's AI page is linked
+/// with `?ask=`: a ready-made question's id (`into`, `effort`, …), `year`
+/// from Wrapped, or none. Each opening is its own, so the same question can
+/// be asked again.
+struct AIQuestion: Hashable, Identifiable {
+    let id = UUID()
+    let ask: String?
 }
 
 /// The chat's avatar, people, size and time span.
@@ -161,6 +201,36 @@ private struct WrappedCard: View {
                 .fill(LinearGradient(colors: [Theme.surfaceDark, Theme.accentDark], startPoint: .topLeading, endPoint: .bottomTrailing))
         }
         .contentShape(.rect(cornerRadius: Theme.radiusXL))
+    }
+}
+
+/// The chat as a video: the moments the on-device AI picks, with captions.
+private struct VideoCard: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "film")
+                .font(.title2)
+                .foregroundStyle(Color(hex: "#f472b6"))
+                .frame(width: 48, height: 48)
+                .background(Color(hex: "#f472b6").opacity(0.14), in: .rect(cornerRadius: Theme.radiusMedium))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Video of the chat")
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Text("The moments, captioned on this iPhone")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.inkFaint)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
     }
 }
 

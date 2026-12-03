@@ -1,12 +1,14 @@
 # Porting plan: whatsanalyze.com → native iOS
 
-Scope: **Analytics**, the **Chat-to-PDF tool**, **Wrapped** and the
-**tools that work on the device** (counters, heatmap, inactivity, losing
-interest, always texting first, the court transcript), the **AI reading on the
-device** (Apple's model), plus a library of saved chats with their photos,
-videos and voice messages, and WhatsApp's share sheet. The cloud AI and the
-other AI tools (same fight again, what to reply, the coach), share links and
-the Firebase/Stripe backend stay web-only for now.
+Scope: **Analytics** (with the AI questions and "Look closer" lenses), the
+**Chat-to-PDF tool**, **Wrapped** and **every tool on whatsanalyze.com/tools
+that works on the device** (counters, heatmap, inactivity, losing interest,
+always texting first, court evidence and proof of relationship), the **AI
+reading on the device** (Apple's model), plus a library of saved chats with
+their photos, videos and voice messages, and WhatsApp's share sheet. Share
+links and the Firebase/Stripe backend stay web-only. The cloud AI and the AI
+tools built on it (same fight again, what to reply, the coach) are coming
+(decided 2026-12-03: the app gets every tool the web has).
 
 Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
@@ -32,13 +34,16 @@ list, the analysis cards); see `WebEmbed/README.md`.
 
 | Web (whatsanalyze repo) | iOS | Status |
 | --- | --- | --- |
-| `components/charts/Results.vue` + cards | `analytics.html` in `AnalyticsView` | ✅ web code · no download popup, share link, AI card or chat viewer |
-| `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) |
+| `components/charts/Results.vue` + cards | `analytics.html` in `AnalyticsView` | ✅ web code · no download popup, share link or chat viewer |
+| `components/ai/AskAiCard.vue` (AI chips under the results' title), `components/charts/ResultsLenses.vue` ("Look closer": always texting first, losing interest) | `analytics.html`; their links to the AI page open `AIView` with the question picked (`ai` message, `AIView(loaded:ask:)`) | ✅ web code · a kept reading shows only if it answered that question |
+| `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) · the last slide's AI button opens `AIView` asking about the year |
 | `utils/pdf/*` (`renderChatViewPdf`) | `pdf.html` in a hidden web view (`WebEmbed.swift`) | ✅ web code · no outro page selling the PDF |
+| `pages/tools/index.vue`, `composables/useSiteNav.ts` (the tools hub) | `ToolsView` | ✅ every tool, in the website's groups (analysis, PDF, situations) and order, with its colours |
 | `pages/tools/{message-counter,word-counter,chat-heatmap,inactivity,losing-interest,always-texting-first}.vue` | `tools.html` in `ToolsView` | ✅ the pages verbatim, results only (hero, examples, FAQ, AI offers hidden) |
-| `components/tools/CourtPdfSection.vue` (court evidence, proof of relationship) | `renderCourt` in `pdf.html`, the PDF screen's court transcript | ✅ A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media |
-| `pages/tools/ai-chat-analyzer.vue` on the device (`utils/ai/localModel.ts`, `AiReport.vue`) | `ai.html` in `AIView`, Apple's on-device model (`OnDeviceModel.swift`) | ✅ the ask form, reading in parts, the report; the latest reading kept per chat · needs Apple Intelligence |
-| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | — | ⏳ a Firebase function for iOS (App Store Pro instead of Stripe) |
+| `pages/tools/{court-evidence,proof-of-relationship}.vue` (`components/tools/CourtPdfSection.vue`) | Tools → the PDF screen's court transcript (`PDFToolView(document: .court)`); `renderCourt` in `pdf.html` | ✅ their own tools, both the court transcript as on the website · A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media · the pages' explaining sections and FAQ (with web prices) not shown |
+| `pages/tools/whatsapp-to-pdf.vue` | Tools → the PDF screen's chat book | ✅ |
+| `pages/tools/ai-chat-analyzer.vue` on the device (`utils/ai/localModel.ts`, `utils/ai/onDevice`, `AiReport.vue`) | `ai.html` in `AIView`, Apple's on-device model (`OnDeviceModel.swift`); Tools → AI chat analysis | ✅ the ask form (`?ask=` as `ask`), the constrained reading, the report; the latest reading kept per chat · needs Apple Intelligence · the slots' JSON schema isn't enforced on Apple's model yet (checked, template fallback) |
+| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | Tools: `ChatTool` in the `.situations` group, with a `Screen` of their own | ⏳ a Firebase function for iOS (App Store Pro instead of Stripe) |
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form, chat book and court transcript) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web; the website's live preview (`ChatPreview.vue`) · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, cover preview |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | `MediaPreviews.swift`, `ChatMedia.swift`, `pdfChat.ts` | ✅ photos (≤1280 px), voice messages, video poster frames with 🎬 and length (not in the website's PDF); read from disk through `wa-embed://app/media/` · not in the court transcript |
@@ -49,7 +54,8 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `composables/useOneTimePurchase.ts` (`unlocksChat`) | `Store` + `ChatUnlockToken` | ✅ consumable naming its chat in `appAccountToken`; restored from the purchase history |
 | `stores/wrapped/uploadAccessStore.ts` | `AccessState.wrappedChats` | ✅ 3 free chats in total (the web had 1/day) |
 | `i18n/` (en, de, es, fr, it, pt) | web views: the web's own · native: `Localizable.xcstrings` | ⏳ native screens English only, so other languages mix |
-| `composables/useAnalytics.ts` (GA4), Sentry | — | ❌ none: "Data Not Collected" |
+| `composables/useAnalytics.ts` (GA4) | `Telemetry.swift` (Firebase Analytics, same GA4 property) | ✅ the web views send the site's own events; the app logs its own under the site's names; switch in Settings |
+| Sentry | — | ❌ no crash reporting |
 
 ## Paywall matrix
 
@@ -57,7 +63,7 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | --- | --- | --- | --- |
 | Analytics (all cards) | ✅ | ✅ | ✅ |
 | Chat PDF, first 100 messages, free looks, analysis pages | ✅ | ✅ | ✅ |
-| Tools (counters, heatmap, inactivity, losing interest, texting first) | ✅ | ✅ | ✅ |
+| Tools (counters, heatmap, inactivity, losing interest, texting first), the analysis' lenses | ✅ | ✅ | ✅ |
 | Chat PDF, whole chat; court transcript, whole | — | ✅ that chat | ✅ |
 | PDF Pro design (Pro looks, fonts, book layout, cover title, dedication) | preview only | ✅ that chat | ✅ |
 | Wrapped | 3 different chats in total (replays free) | — | unlimited |
@@ -89,12 +95,13 @@ show is decided by the web code (`designForAccess`), as on the website.
 2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
    i18n), so the app has one language.
 3. **Large chats:** measure 100k+ message exports in all three web views.
-4. **Release:** App Store screenshots, privacy label "Data Not Collected",
-   App Review notes explaining WhatsApp export; keep the free-Wrapped count in
-   the Keychain (UserDefaults resets on reinstall).
+4. **Release:** the App Store Connect checklist in the README ("Before the
+   first App Store release": privacy label, privacy policy, purchases, review
+   notes, screenshots); keep the free-Wrapped count in the Keychain
+   (UserDefaults resets on reinstall).
 
 ## Decisions taken
 - Bundle id: `com.whatsanalyze.app`.
 - One-time purchase: per-chat consumable (web parity).
 - Wrapped: 3 different chats free in total, then Pro.
-- No analytics or crash-reporting SDK.
+- Analytics: Firebase Analytics (`FirebaseAnalyticsCore`, no advertising ID, no tracking prompt) into the website's GA4 property as its own iOS stream, with the website's event names. No crash-reporting SDK.

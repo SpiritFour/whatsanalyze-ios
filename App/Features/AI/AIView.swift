@@ -2,14 +2,31 @@ import ChatKit
 import SwiftUI
 import UIKit
 
-/// The AI reading of a chat, on the device: the website's AI chat analysis
-/// (WebEmbed, `ai.html`: its questions, its reading in parts, its report),
-/// with Apple's on-device model (`OnDeviceModel`) doing the reading. Nothing
-/// leaves the iPhone. The latest reading is kept with the chat.
+/// The AI reading of a chat: the website's AI chat analysis (WebEmbed,
+/// `ai.html`: its questions, its two ways to run, its report and coach).
+/// - The anonymized cloud AI, as on the website (`CloudAI`): the free
+///   preview, or with Pro (App Store or website) the full reading and the
+///   coach. Only the anonymized excerpts leave the iPhone, and the page
+///   shows exactly what they are before anything is sent.
+/// - Apple's on-device model (`OnDeviceModel`), the private option: nothing
+///   leaves the iPhone.
+/// The latest reading is kept with the chat.
 struct AIView: View {
     let loaded: ChatLibrary.LoadedChat
+    /// The question to start with, as the website's AI page takes `?ask=`
+    /// (the analysis' AI chips and lenses, Wrapped's last slide): a
+    /// ready-made question's id, or `year`. The latest reading is shown
+    /// instead only if it answered that question.
+    var ask: String? = nil
+    /// The website's AI tool this was opened as: "what-to-reply" (the coach
+    /// opens on reply help) or "same-fight-again".
+    var tool: String? = nil
 
     @Environment(ChatLibrary.self) private var library
+    @Environment(Store.self) private var store
+    @Environment(WebPro.self) private var webPro
+    @State private var cloud: CloudAI?
+    @State private var showingPaywall = false
     @State private var model = OnDeviceModel()
     @State private var reading: String?
     @State private var loadedReading = false
@@ -19,18 +36,9 @@ struct AIView: View {
 
     var body: some View {
         Group {
-            switch OnDeviceModel.availability {
-            case .available:
-                if loadedReading { page } else { ProgressView() }
-            case .notEnabled:
-                unavailable("Turn on Apple Intelligence", "The reading uses Apple's on-device model. Turn on Apple Intelligence in Settings, then come back.", showSettings: true)
-            case .notReady:
-                unavailable("Apple Intelligence is getting ready", "The on-device model is still downloading. Try again in a little while.", showSettings: false)
-            case .notEligible:
-                unavailable("Not on this iPhone", "The AI reading needs an iPhone that runs Apple Intelligence (iPhone 15 Pro or newer).", showSettings: false)
-            case .unavailable:
-                unavailable("The on-device AI isn't available", "Apple's on-device model can't run right now. Try again later.", showSettings: false)
-            }
+            // The cloud AI runs on any iPhone; the page says when Apple's
+            // model can't (onDevice).
+            if loadedReading { page } else { ProgressView() }
         }
         .background(Theme.surfaceLight.ignoresSafeArea())
         .navigationTitle("AI reading")
@@ -66,18 +74,35 @@ struct AIView: View {
             UIApplication.shared.isIdleTimerDisabled = busy
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        // "Unlock the full report" and the like: the app's own paywall.
+        .sheet(isPresented: $showingPaywall) {
+            NavigationStack {
+                PaywallView(reason: LocalizedStringKey(String(localized: "The full AI reading and the coach, with WhatsAnalyze Pro", table: "CloudAI")))
+            }
+        }
         .task {
-            reading = library.reading(loaded.saved.id)
+            cloud = CloudAI(store: store, webPro: webPro)
+            let saved = library.reading(loaded.saved.id)
+            reading = ask == nil || Self.askedPreset(saved) == ask ? saved : nil
             loadedReading = true
         }
+        .screen("ai")
     }
 
     private var page: some View {
         EmbedWebView(
             page: "ai.html",
             object: "WhatsAnalyzeAI",
-            request: ["text": loaded.text, "locale": WebEmbed.locale, "report": reading.map { $0 as Any } ?? NSNull()],
-            messages: ["report", "busy", "failed", "stop"],
+            request: [
+                "text": loaded.text,
+                "locale": WebEmbed.locale,
+                "report": reading.map { $0 as Any } ?? NSNull(),
+                "ask": ask.map { $0 as Any } ?? NSNull(),
+                "tool": tool.map { $0 as Any } ?? NSNull(),
+                "pro": store.access.isPro,
+                "onDevice": Self.onDeviceState,
+            ],
+            messages: ["report", "busy", "failed", "stop", "unlock"],
             background: UIColor(hex: "#f5f5f7"),
             onMessage: { name, body, _ in
                 switch name {
@@ -90,26 +115,35 @@ struct AIView: View {
                     busy = (body as? Bool) ?? false
                 case "failed":
                     failure = Self.explain(body as? [String: Any])
+                case "unlock":
+                    showingPaywall = true
                 default:
                     break
                 }
             },
-            update: (key: AnyHashable(resets), request: ["reset": resets]),
-            replyHandlers: ["llm": model]
+            // A new reading, or Pro bought or unlocked while it is open.
+            update: (key: AnyHashable([resets, store.access.isPro ? 1 : 0]), request: ["reset": resets, "pro": store.access.isPro]),
+            replyHandlers: cloud.map { ["llm": model, "cloud": $0] } ?? ["llm": model]
         )
         .ignoresSafeArea(edges: .bottom)
     }
 
-    private func unavailable(_ title: LocalizedStringKey, _ text: LocalizedStringKey, showSettings: Bool) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "apple.intelligence")
-        } description: {
-            Text(text)
-        } actions: {
-            if showSettings, let url = URL(string: UIApplication.openSettingsURLString) {
-                Button("Open Settings") { UIApplication.shared.open(url) }
-            }
+    /// Can Apple's on-device model run, for the page's on-device card.
+    private static var onDeviceState: String {
+        switch OnDeviceModel.availability {
+        case .available: "available"
+        case .notEnabled: "notEnabled"
+        case .notReady: "notReady"
+        case .notEligible: "notEligible"
+        case .unavailable: "unavailable"
         }
+    }
+
+    /// The ready-made question a kept reading answered (`asked.preset`).
+    private static func askedPreset(_ reading: String?) -> String? {
+        guard let data = reading?.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return (json["asked"] as? [String: Any])?["preset"] as? String
     }
 
     /// What went wrong, in the app's words (the site's speak of its cloud AI).

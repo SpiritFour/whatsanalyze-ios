@@ -8,6 +8,10 @@ import UIKit
 /// Before a free story is used, it says so and waits to be asked.
 struct WrappedView: View {
     let loaded: ChatLibrary.LoadedChat
+    /// The last slide's AI button ("their year", `ask` is `year`): the story
+    /// closes and this opens the app's AI screen. Without it, the button
+    /// links to the website.
+    var onAsk: ((_ ask: String?) -> Void)?
 
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -36,11 +40,17 @@ struct WrappedView: View {
                         "isSample": false,
                     ],
                     // "Unwrap another chat" and the like leave the story.
-                    messages: ["close"],
+                    messages: onAsk == nil ? ["close"] : ["close", "ai"],
                     background: UIColor(hex: "#0d1418"),
                     scrolls: false,
-                    onMessage: { name, _, _ in
-                        if name == "close" { dismiss() }
+                    onMessage: { name, body, _ in
+                        switch name {
+                        case "close": dismiss()
+                        case "ai":
+                            onAsk?((body as? [String: Any])?["ask"] as? String)
+                            dismiss()
+                        default: break
+                        }
                     }
                 )
                 .ignoresSafeArea()
@@ -70,9 +80,10 @@ struct WrappedView: View {
             }
         }
         .sheet(isPresented: $showingPaywall) {
-            NavigationStack { PaywallView(reason: "Unwrap as many chats as you like") }
+            NavigationStack { PaywallView(reason: "Unwrap as many chats as you like", source: "wrapped") }
                 .preferredColorScheme(.light)
         }
+        .screen("wrapped")
     }
 
     /// Plays it, counting it against the free stories if it is not free.
