@@ -94,7 +94,9 @@ final class CloudAITests: XCTestCase {
         sleep(1)
         snapshot("ai-9-full-report")
 
-        // The coach: help with a reply.
+        // The coach: help with a reply, from Leo's side.
+        let leo = app.webViews.buttons["Leo"].firstMatch
+        if leo.waitForExistence(timeout: 5) { leo.tap() }
         // The coach's kinds are radio buttons on the page.
         app.webViews.descendants(matching: .any)["Help me reply"].firstMatch.tap()
         let draft = app.webViews.textViews.firstMatch
