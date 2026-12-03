@@ -1049,6 +1049,14 @@ ${sliceText(slice)}`] : []
     }
     return votes;
   }
+  function detectLanguage(text, minVotes = 2) {
+    const ranked = Object.entries(languageVotes(text)).sort(
+      (a, b) => b[1] - a[1]
+    );
+    const [best, second] = ranked;
+    if (best[1] < minVotes || second[1] === best[1]) return null;
+    return best[0];
+  }
   function isInLanguage(text, lang) {
     const votes = languageVotes(text);
     const own = votes[lang] ?? 0;
@@ -1828,6 +1836,7 @@ ${sliceText(slice)}`] : []
     checkNote: ({ answer, lang, source, aliases }) => checkNote(answer, { lang, source, aliases }),
     sliceText: ({ slice }) => sliceText(slice),
     isInLanguage: ({ text, lang }) => isInLanguage(text, lang),
+    detectLanguage: ({ text }) => detectLanguage(text),
     /** What a piece of model prose made up, whatever its size or language. */
     groundingIssues: ({ text, lang, source, aliases }) => proseIssues(text, { lang, source, aliases, maxWords: 1e6 }).filter(
       (i) => GROUNDING.has(i)

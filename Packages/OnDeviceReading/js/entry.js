@@ -9,7 +9,7 @@
 import { readChat, PIPELINE_VERSION } from "@onDevice/pipeline.js";
 import { answerQuestion, describeSlice, parseAnswer } from "@onDevice/tasks.js";
 import { checkNote, checkSlice, proseIssues } from "@onDevice/validate.js";
-import { isInLanguage } from "@onDevice/language.js";
+import { detectLanguage, isInLanguage } from "@onDevice/language.js";
 import { sliceText } from "@onDevice/slices.js";
 
 /** Problems that mean the model made something up, not that it wrote badly. */
@@ -30,6 +30,7 @@ const steps = {
     checkNote(answer, { lang, source, aliases }),
   sliceText: ({ slice }) => sliceText(slice),
   isInLanguage: ({ text, lang }) => isInLanguage(text, lang),
+  detectLanguage: ({ text }) => detectLanguage(text),
   /** What a piece of model prose made up, whatever its size or language. */
   groundingIssues: ({ text, lang, source, aliases }) =>
     proseIssues(text, { lang, source, aliases, maxWords: 1e6 }).filter((i) =>

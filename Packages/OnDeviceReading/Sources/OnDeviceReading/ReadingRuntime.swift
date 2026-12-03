@@ -235,6 +235,13 @@ public actor ReadingRuntime {
         return try call("isInLanguage", Args(text: text, lang: lang))
     }
 
+    /// The language a text is most likely in ("de", "en", …), or nil when
+    /// it has too few telling words (`language.js` `detectLanguage`).
+    public func detectLanguage(_ text: String) throws -> String? {
+        struct Args: Encodable { var text: String }
+        return try call("detectLanguage", Args(text: text))
+    }
+
     /// An excerpt as the prompt shows it ("3 Person B: text" per line).
     public func sliceText(_ slice: Slice) throws -> String {
         struct Args: Encodable { var slice: Slice }
