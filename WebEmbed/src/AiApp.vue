@@ -427,7 +427,9 @@ watch(
 // The coach writes from the reader's side: who they said they are.
 const coachMe = ref<string | null>(null);
 watch(report, (shown) => (coachMe.value = shown?.me ?? null), { immediate: true });
-const coachNeedsMe = computed(() => coachFirst.value && !coachMe.value && people.value.length > 1);
+// Asked above the coach, as the site asks it at the top of its page: here the
+// report replaces the form, and reply help needs to know whose side it is.
+const coachNeedsMe = computed(() => !coachMe.value && people.value.length > 1);
 // The coach's conversation is kept with the reading (shims/library.ts).
 watch(keptCoach, (kept) => {
   if (!report.value || !kept || kept.summary !== report.value.insights?.summary) return;
