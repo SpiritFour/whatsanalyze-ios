@@ -2175,7 +2175,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Livre de discussion ou transcription judiciaire"
+            "value" : "Livre ou transcription judiciaire"
           }
         },
         "it" : {
@@ -2645,7 +2645,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contadores, mapa de calor, quién escribe primero"
+            "value" : "Contadores, mapa de calor, quién empieza"
           }
         },
         "fr" : {
@@ -2663,7 +2663,7 @@
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contadores, mapa de calor, quem escreve primeiro"
+            "value" : "Contadores, mapa de calor, quem começa"
           }
         }
       }
@@ -2747,25 +2747,25 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Título de portada (por defecto, el nombre del chat)"
+            "value" : "Título (si no, el nombre del chat)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Titre de couverture (par défaut : le nom de la discussion)"
+            "value" : "Titre (sinon le nom de la discussion)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Titolo di copertina (di default: il nome della chat)"
+            "value" : "Titolo (altrimenti il nome della chat)"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Título da capa (padrão: o nome da conversa)"
+            "value" : "Título (senão, o nome da conversa)"
           }
         }
       }
@@ -2917,7 +2917,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dedicatoria, p. ej. Por nuestro 5.º aniversario"
+            "value" : "Dedicatoria, p. ej. Por nuestros 5 años"
           }
         },
         "fr" : {
@@ -2929,13 +2929,13 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dedica, ad es. Per il nostro 5° anniversario"
+            "value" : "Dedica, ad es. Per i nostri 5 anni"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dedicatória, ex.: Para o nosso 5.º aniversário"
+            "value" : "Dedicatória, ex.: Pelos nossos 5 anos"
           }
         }
       }

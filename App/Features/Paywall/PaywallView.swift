@@ -40,6 +40,8 @@ struct PaywallView: View {
                     }
                 }
                 .font(.callout)
+                // Wrap rather than cut a long line short (French, Spanish…).
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
             // StoreKit gives its content the storefront's locale (en_US in
