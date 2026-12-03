@@ -3,6 +3,11 @@ import StoreKit
 import SwiftUI
 
 /// Pro, and — when opened from a chat's PDF — the one-time unlock of that chat.
+///
+/// StoreKit's own `SubscriptionStoreView` does the buying, the intro-offer
+/// eligibility, Restore and the policy links; `ProPlanPicker` only draws the
+/// plans: yearly first, with its price per month and what it saves, then
+/// monthly with its first-month offer.
 struct PaywallView: View {
     /// The chat a one-time purchase would unlock; nil offers Pro only.
     var chatFingerprint: String?
@@ -12,7 +17,7 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SubscriptionStoreView(productIDs: ProductID.subscriptions) {
+        SubscriptionStoreView(productIDs: ProductID.paywallOrder) {
             VStack(spacing: 12) {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 44))
@@ -31,8 +36,13 @@ struct PaywallView: View {
             }
             .padding()
         }
+        .subscriptionStoreControlStyle(ProPlanPicker())
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
+        .storeButton(.visible, for: .policies)
+        .subscriptionStorePolicyDestination(url: PolicyLinks.terms, for: .termsOfService)
+        .subscriptionStorePolicyDestination(url: PolicyLinks.privacy, for: .privacyPolicy)
+        .tint(Theme.accent)
         .safeAreaInset(edge: .bottom) {
             if chatFingerprint != nil {
                 ProductView(id: ProductID.chatPDF) {
@@ -67,6 +77,97 @@ struct PaywallView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Close") { dismiss() }
             }
+        }
+    }
+}
+
+/// The links App Review asks for under a subscription: Apple's standard terms
+/// of use (the app has no EULA of its own) and the privacy policy, which is
+/// part of the site's imprint page.
+enum PolicyLinks {
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    static let privacy = URL(string: "https://whatsanalyze.com/impressum")!
+}
+
+/// The Pro plans as cards, one selected, and the subscribe button under them.
+/// Every number comes from the products (`PlanPricing`), so another storefront
+/// shows its own prices, per-month price and saving.
+struct ProPlanPicker: SubscriptionStoreControlStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let monthly = configuration.allOptions.first { $0.monthsPerPeriod == 1 }
+        SubscriptionPicker(configuration) { option in
+            PlanCard(option: option, monthly: monthly)
+        } confirmation: { option in
+            VStack(spacing: 14) {
+                SubscribeButton(option)
+                AlreadyProOnWebLink()
+            }
+        }
+    }
+}
+
+/// One plan: "Yearly · €59.99/year · €5/month · Save 50%" or
+/// "Monthly · €9.99/month · First month €4.99".
+private struct PlanCard: View {
+    let option: SubscriptionStoreControlStyleConfiguration.PickerOption
+    /// The monthly plan, which the yearly one's saving is measured against.
+    let monthly: Product?
+
+    private var product: Product { option.subscription }
+
+    private var name: String {
+        switch product.monthsPerPeriod {
+        case 12: String(localized: "Yearly")
+        case 1: String(localized: "Monthly")
+        default: product.displayName
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: option.isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(option.isSelected ? Theme.accent : Theme.inkFaint)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(name)
+                        .font(.headline)
+                    Spacer(minLength: 8)
+                    Text(product.billedPriceText)
+                        .font(.headline)
+                        .monospacedDigit()
+                }
+                detail
+                    .font(.subheadline)
+            }
+        }
+        .padding(16)
+        .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.radiusLarge)
+                .strokeBorder(option.isSelected ? Theme.accent : Theme.border, lineWidth: option.isSelected ? 2 : 1)
+        )
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(option.isSelected ? .isSelected : [])
+    }
+
+    /// Under the name: the yearly plan's price per month and saving, or the
+    /// monthly plan's introductory offer (only while the user is eligible).
+    @ViewBuilder private var detail: some View {
+        let saving = monthly.flatMap { product.savingPercent(comparedTo: $0) }
+        if let perMonth = product.pricePerMonthText {
+            if let saving {
+                Text("\(String(localized: "\(perMonth)/month")) · \(Text("Save \(saving.formatted(.percent))").foregroundStyle(Theme.accentDark).bold())")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("\(perMonth)/month")
+                    .foregroundStyle(.secondary)
+            }
+        } else if let offer = option.activeOffer, offer.type == .introductory {
+            Text(offer.summary)
+                .foregroundStyle(Theme.accentDark)
+                .bold()
         }
     }
 }

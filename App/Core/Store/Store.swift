@@ -3,17 +3,22 @@ import Foundation
 import Observation
 import StoreKit
 
-/// Product identifiers, as created in App Store Connect.
+/// Product identifiers, as created in App Store Connect. The prices live
+/// there (and in `WhatsAnalyze.storekit` for the simulator), never in code:
+/// the paywall works out per-month prices and savings from the products.
 enum ProductID {
     /// Pro, auto-renewing. Mirrors the web's €9.99/month with the first month
-    /// at €4.99 (configure that as an introductory offer).
+    /// at €4.99 (an introductory offer: pay as you go, one month).
     static let proMonthly = "com.whatsanalyze.pro.month"
+    /// Pro for a year, €59.99: shown as "€5/month · Save 50%".
     static let proYearly = "com.whatsanalyze.pro.yearly"
     /// The full PDF of one chat, bought once (€7.99 on the web). A consumable:
     /// each purchase unlocks the chat it was started from.
     static let chatPDF = "com.whatsanalyze.pdf.chat"
 
     static let subscriptions = [proMonthly, proYearly]
+    /// The paywall's order: the yearly plan, the better deal, first.
+    static let paywallOrder = [proYearly, proMonthly]
     static let all = subscriptions + [chatPDF]
 }
 
