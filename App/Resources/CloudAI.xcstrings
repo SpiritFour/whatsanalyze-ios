@@ -24,7 +24,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une réponse plus calme et plus claire, dans ton style"
+            "value" : "Une réponse plus calme et plus claire, dans votre style"
           }
         },
         "it" : {
@@ -264,7 +264,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saisis l'e-mail de ton abonnement. S'il a Pro, nous lui envoyons un code à 6 chiffres. Ton e-mail ne sert qu'à ça : aucun compte n'est créé."
+            "value" : "Saisissez l'e-mail de votre abonnement. S'il a Pro, nous lui envoyons un code à 6 chiffres. Votre e-mail ne sert qu'à ça : aucun compte n'est créé."
           }
         },
         "it" : {
@@ -304,7 +304,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout est calculé sur cet iPhone. Les outils d'IA peuvent aussi utiliser l'IA anonymisée dans le cloud, seulement si tu la choisis."
+            "value" : "Tout est calculé sur cet iPhone. Les outils d'IA peuvent aussi utiliser l'IA anonymisée dans le cloud, seulement si vous la choisissez."
           }
         },
         "it" : {
@@ -344,7 +344,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si %@ a WhatsAnalyze Pro, un code est en route. Il est valable 15 minutes. Rien reçu ? Regarde dans les spams."
+            "value" : "Si %@ a WhatsAnalyze Pro, un code est en route. Il est valable 15 minutes. Rien reçu ? Regardez dans les spams."
           }
         },
         "it" : {
@@ -544,7 +544,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un problème est survenu. Réessaie dans une minute."
+            "value" : "Un problème est survenu. Réessayez dans une minute."
           }
         },
         "it" : {
@@ -664,7 +664,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ne plus utiliser ton Pro du site sur cet iPhone ?"
+            "value" : "Ne plus utiliser votre Pro du site sur cet iPhone ?"
           }
         },
         "it" : {
@@ -744,7 +744,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce code ne correspond pas ou a expiré. Regarde le dernier e-mail, ou envoie un nouveau code."
+            "value" : "Ce code ne correspond pas ou a expiré. Regardez le dernier e-mail, ou envoyez un nouveau code."
           }
         },
         "it" : {
@@ -984,7 +984,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trop d'essais. Attends un peu, puis réessaie."
+            "value" : "Trop d'essais. Attendez un peu, puis réessayez."
           }
         },
         "it" : {
@@ -1144,7 +1144,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce que l'IA voit dans ta discussion"
+            "value" : "Ce que l'IA voit dans votre discussion"
           }
         },
         "it" : {
@@ -1224,7 +1224,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu es hors ligne. Connecte-toi à internet et réessaie."
+            "value" : "Vous êtes hors ligne. Connectez-vous à internet et réessayez."
           }
         },
         "it" : {
@@ -1241,42 +1241,42 @@
         }
       }
     },
-    "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account." : {
+    "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading, and the AI provider doesn't train on them. No account." : {
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Chats bleiben auf diesem iPhone. Nur wenn du die Cloud-KI wählst, werden anonymisierte Auszüge gesendet, um die Auswertung zu schreiben: Wir speichern sie nicht, und der KI-Anbieter trainiert nicht damit. Kein Konto."
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account."
+            "value" : "Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading, and the AI provider doesn't train on them. No account."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Chats bleiben auf diesem iPhone. Nur wenn du die Cloud-KI wählst, werden anonymisierte Auszüge gesendet, um die Auswertung zu schreiben, und der KI-Anbieter trainiert nicht damit. Kein Konto."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus chats se quedan en este iPhone. Solo si eliges la IA en la nube se envían fragmentos anonimizados para escribir el análisis: no los guardamos y el proveedor de IA no entrena con ellos. Sin cuenta."
+            "value" : "Tus chats se quedan en este iPhone. Solo si eliges la IA en la nube se envían fragmentos anonimizados para escribir el análisis, y el proveedor de IA no entrena con ellos. Sin cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tes discussions restent sur cet iPhone. Seulement si tu choisis l'IA dans le cloud, des extraits anonymisés sont envoyés pour écrire l'analyse : nous ne les conservons pas, et le fournisseur d'IA ne s'en sert pas pour s'entraîner. Pas de compte."
+            "value" : "Vos discussions restent sur cet iPhone. Des extraits anonymisés ne sont envoyés que si vous choisissez l'IA dans le cloud, pour écrire l'analyse, et le fournisseur d'IA ne s'en sert pas pour s'entraîner. Pas de compte."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le tue chat restano su questo iPhone. Solo se scegli l'IA nel cloud vengono inviati estratti anonimizzati per scrivere l'analisi: non li conserviamo, e il fornitore di IA non li usa per l'addestramento. Nessun account."
+            "value" : "Le tue chat restano su questo iPhone. Solo se scegli l'IA nel cloud vengono inviati estratti anonimizzati per scrivere l'analisi, e il fornitore di IA non li usa per l'addestramento. Nessun account."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suas conversas ficam neste iPhone. Só se você escolher a IA na nuvem, trechos anonimizados são enviados para escrever a análise: não os guardamos, e o provedor de IA não treina com eles. Sem conta."
+            "value" : "Suas conversas ficam neste iPhone. Só se você escolher a IA na nuvem são enviados trechos anonimizados para escrever a análise, e o provedor de IA não treina com eles. Sem conta."
           }
         }
       }
@@ -1304,7 +1304,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ton abonnement sur le site ne change pas. Tu peux débloquer à nouveau cet iPhone avec un nouveau code."
+            "value" : "Votre abonnement sur le site ne change pas. Vous pouvez débloquer à nouveau cet iPhone avec un nouveau code."
           }
         },
         "it" : {

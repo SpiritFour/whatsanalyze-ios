@@ -91,7 +91,7 @@ struct SettingsView: View {
 
                 Section {
                     Label {
-                        Text("Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading: we don't store them, and the AI provider doesn't train on them. No account.", tableName: "CloudAI")
+                        Text("Your chats stay on this iPhone. Only if you choose the cloud AI are anonymized excerpts sent, to write the reading, and the AI provider doesn't train on them. No account.", tableName: "CloudAI")
                     } icon: {
                         Image(systemName: "lock.shield")
                     }
