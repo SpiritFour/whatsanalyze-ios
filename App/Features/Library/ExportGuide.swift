@@ -97,7 +97,9 @@ struct ExportGuide: View {
             Image(systemName: "lock.shield.fill")
                 .font(.title3)
                 .foregroundStyle(Theme.accentLight)
-            Text("Your chats never leave this iPhone. Everything is analysed on the device — nothing is uploaded.")
+            // Same promise as Settings' privacy line (#5): the cloud AI is the
+            // one thing that sends anything, and only when asked.
+            Text("Your chats stay on this iPhone. Statistics, PDFs and Wrapped are made on the device; only if you ask the cloud AI are anonymized excerpts sent.")
                 .font(.footnote)
                 .foregroundStyle(Theme.inkInvertMuted)
         }
