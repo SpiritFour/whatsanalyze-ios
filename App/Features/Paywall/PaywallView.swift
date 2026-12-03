@@ -37,19 +37,29 @@ struct PaywallView: View {
             .padding()
         }
         .subscriptionStoreControlStyle(ProPlanPicker())
+        // The cards draw their own background and selection.
+        .subscriptionStorePickerItemBackground(.clear)
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
+        // One way out: the toolbar's Close, not StoreKit's own ✕ as well.
+        .storeButton(.hidden, for: .cancellation)
         .storeButton(.visible, for: .policies)
         .subscriptionStorePolicyDestination(url: PolicyLinks.terms, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: PolicyLinks.privacy, for: .privacyPolicy)
         .tint(Theme.accent)
         .safeAreaInset(edge: .bottom) {
+            // Opened from a chat's PDF: that chat alone, paid once (€7.99).
             if chatFingerprint != nil {
-                ProductView(id: ProductID.chatPDF) {
-                    Image(systemName: "doc.text")
-                        .foregroundStyle(.brand)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("This chat only. No account, no subscription.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ProductView(id: ProductID.chatPDF) {
+                        Image(systemName: "doc.text")
+                            .foregroundStyle(.brand)
+                    }
+                    .productViewStyle(.compact)
                 }
-                .productViewStyle(.compact)
                 .padding()
                 .background(.bar)
             }

@@ -7,6 +7,9 @@ import SwiftUI
 /// web-subscriber unlock work); it replaces this view's body with its link,
 /// and nothing else in the paywall needs to change.
 ///
+/// (StoreKit also has a built-in spot for this, `.subscriptionStoreSignInAction`,
+/// which adds a "Sign In" button next to Restore; either fits.)
+///
 /// Until then a Debug build marks the spot, so screenshots show where the
 /// link goes; a Release build (TestFlight, the App Store) shows nothing.
 struct AlreadyProOnWebLink: View {
