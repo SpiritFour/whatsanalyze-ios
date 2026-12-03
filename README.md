@@ -49,8 +49,12 @@ DEVELOPMENT_TEAM = ABCDE12345
 APP_BUNDLE_ID = com.whatsanalyze.app
 ```
 
-The scheme uses `App/Resources/WhatsAnalyze.storekit`, so purchases work in the
-simulator without App Store Connect.
+The scheme's Run action uses `App/Resources/WhatsAnalyze.storekit`, so purchases
+work in the simulator without App Store Connect: the German storefront, Pro
+at €9.99/month (first month €4.99) or €59.99/year, a chat's PDF at €7.99. The
+paywall works out "€5/month · Save 50%" from these products, never from
+numbers in the code. UI tests run without it and get the App Store sandbox's
+products instead.
 
 Package tests (macOS or Linux):
 
