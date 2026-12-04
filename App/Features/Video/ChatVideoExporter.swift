@@ -16,7 +16,7 @@ enum ChatVideoExporter {
 
         var errorDescription: String? {
             switch self {
-            case .render: "A frame could not be drawn."
+            case .render: String(localized: "A frame could not be drawn.")
             case .writer(let reason): reason
             }
         }
@@ -35,7 +35,7 @@ enum ChatVideoExporter {
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
         guard writer.startWriting() else {
-            throw ExportError.writer(writer.error?.localizedDescription ?? "The video could not start.")
+            throw ExportError.writer(writer.error?.localizedDescription ?? String(localized: "The video could not start."))
         }
         writer.startSession(atSourceTime: .zero)
 
@@ -47,7 +47,7 @@ enum ChatVideoExporter {
                 try await Task.sleep(for: .milliseconds(10))
             }
             guard adaptor.append(buffer, withPresentationTime: time) else {
-                throw ExportError.writer(writer.error?.localizedDescription ?? "A frame could not be written.")
+                throw ExportError.writer(writer.error?.localizedDescription ?? String(localized: "A frame could not be written."))
             }
             time = time + hold
             progress(done + 1)
@@ -58,7 +58,7 @@ enum ChatVideoExporter {
         input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else {
-            throw ExportError.writer(writer.error?.localizedDescription ?? "The video could not be finished.")
+            throw ExportError.writer(writer.error?.localizedDescription ?? String(localized: "The video could not be finished."))
         }
     }
 

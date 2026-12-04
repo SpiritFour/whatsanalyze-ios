@@ -29,6 +29,7 @@ struct PaywallView: View {
                 Text(reason)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Full chat PDFs, every design", systemImage: "doc.richtext")
                     Label("Unlimited Wrapped stories", systemImage: "play.rectangle.on.rectangle")
@@ -40,8 +41,14 @@ struct PaywallView: View {
                     }
                 }
                 .font(.callout)
+                // Wrap rather than cut a long line short (French, Spanish…).
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding()
+            // StoreKit gives its content the storefront's locale (en_US in
+            // the US store, whatever the app's language), and SwiftUI text
+            // is looked up in that locale: keep the app's language instead.
+            .environment(\.locale, .autoupdatingCurrent)
         }
         .subscriptionStoreControlStyle(ProPlanPicker())
         .storeButton(.visible, for: .restorePurchases)
@@ -125,7 +132,10 @@ enum PolicyLinks {
 /// still get the intro price.
 struct ProPlanPicker: SubscriptionStoreControlStyle {
     func makeBody(configuration: Configuration) -> some View {
+        // In the app's language, not the storefront's (see the marketing
+        // content above).
         PlanList(configuration: configuration)
+            .environment(\.locale, .autoupdatingCurrent)
     }
 }
 

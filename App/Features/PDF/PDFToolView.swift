@@ -129,7 +129,7 @@ struct PDFToolView: View {
                             StyleSwatch(style: style, selected: options.style == style.id, marksPro: !fullAccess)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(style.displayName)
+                        .accessibilityLabel(style.localizedName)
                         .accessibilityAddTraits(options.style == style.id ? .isSelected : [])
                     }
                 }
@@ -375,7 +375,7 @@ private struct StyleSwatch: View {
                     ProChip().offset(x: 6, y: -6)
                 }
             }
-            Text(style.displayName)
+            Text(style.localizedName)
                 .font(.caption)
                 .foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
         }
@@ -409,5 +409,24 @@ private struct PDFKitView: UIViewRepresentable {
 
     func updateUIView(_ view: PDFView, context: Context) {
         if view.document?.documentURL != url { view.document = PDFDocument(url: url) }
+    }
+}
+
+extension ChatPDFStyle {
+    /// The look's name in the app's language, as the website shows it
+    /// (`pdfTool.style.*`); `displayName` stays the English one.
+    var localizedName: String {
+        switch id {
+        case .iphoneLight: String(localized: "iPhone light")
+        case .iphoneDark: String(localized: "iPhone dark")
+        case .androidLight: String(localized: "Android light")
+        case .androidDark: String(localized: "Android dark")
+        case .ink: String(localized: "Ink saver")
+        case .romance: String(localized: "Romance")
+        case .vintage: String(localized: "Vintage")
+        case .midnight: String(localized: "Midnight")
+        case .pastel: String(localized: "Pastel")
+        case .contrast: String(localized: "High contrast")
+        }
     }
 }
