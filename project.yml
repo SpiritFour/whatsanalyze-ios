@@ -22,6 +22,8 @@ settings:
 packages:
   WhatsAnalyzeKit:
     path: Packages/WhatsAnalyzeKit
+  OnDeviceReading:
+    path: Packages/OnDeviceReading
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: "13.0.0"
@@ -47,6 +49,7 @@ targets:
     dependencies:
       - package: WhatsAnalyzeKit
         product: ChatKit
+      - package: OnDeviceReading
       # Usage analytics (Telemetry.swift); Core: no advertising identifier.
       - package: Firebase
         product: FirebaseAnalyticsCore

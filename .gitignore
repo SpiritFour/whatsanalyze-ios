@@ -29,3 +29,5 @@ WebEmbed/smoke-*.pdf
 # Python bytecode
 __pycache__/
 *.pyc
+# SwiftPM builds of the local packages
+Packages/*/.build/

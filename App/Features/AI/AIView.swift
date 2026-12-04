@@ -9,7 +9,8 @@ import UIKit
 ///   coach. Only the anonymized excerpts leave the iPhone, and the page
 ///   shows exactly what they are before anything is sent.
 /// - Apple's on-device model (`OnDeviceModel`), the private option: nothing
-///   leaves the iPhone.
+///   leaves the iPhone. (A debug build can pick Private Cloud Compute in
+///   Settings instead, and then says so here.)
 /// The latest reading is kept with the chat.
 struct AIView: View {
     let loaded: ChatLibrary.LoadedChat
@@ -52,6 +53,17 @@ struct AIView: View {
                         resets += 1
                     }
                 }
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            if AIModelChoice.current.leavesDevice {
+                // Debug builds only (AIModelChoice.current).
+                Label("Debug: reading with Private Cloud Compute. Excerpts leave this iPhone.", systemImage: "cloud")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
             }
         }
         .safeAreaInset(edge: .bottom) {
