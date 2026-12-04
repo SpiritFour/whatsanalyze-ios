@@ -22,6 +22,8 @@ settings:
 packages:
   WhatsAnalyzeKit:
     path: Packages/WhatsAnalyzeKit
+  OnDeviceReading:
+    path: Packages/OnDeviceReading
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     from: "13.0.0"
@@ -47,6 +49,7 @@ targets:
     dependencies:
       - package: WhatsAnalyzeKit
         product: ChatKit
+      - package: OnDeviceReading
       # Usage analytics (Telemetry.swift); Core: no advertising identifier.
       - package: Firebase
         product: FirebaseAnalyticsCore
@@ -141,11 +144,34 @@ targets:
               OR ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text"
               ).@count >= 1).@count >= 1
 
+  # Smoke tests of the app on a simulator: scripts/sim.sh test locally,
+  # and the CI job on every pull request (.github/workflows/ci.yml).
+  WhatsAnalyzeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    sources:
+      - path: UITests
+    dependencies:
+      - target: WhatsAnalyze
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+
 schemes:
   WhatsAnalyze:
     build:
       targets:
         WhatsAnalyze: all
+        WhatsAnalyzeUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - WhatsAnalyzeUITests
     run:
       config: Debug
       storeKitConfiguration: App/Resources/WhatsAnalyze.storekit
