@@ -1342,6 +1342,10 @@
         }
       }
     },
+    "AI reading model" : {
+      "shouldTranslate" : false,
+      "comment" : "Debug builds only (model picker): not translated."
+    },
     "About" : {
       "localizations" : {
         "de" : {
@@ -1885,6 +1889,10 @@
           }
         }
       }
+    },
+    "Apple on-device model" : {
+      "shouldTranslate" : false,
+      "comment" : "Debug builds only (model picker): not translated."
     },
     "Apple's on-device model declined to read this chat, which can happen with sensitive topics. Try again, or ask a different question." : {
       "localizations" : {
@@ -2905,6 +2913,10 @@
           }
         }
       }
+    },
+    "Debug: reading with Private Cloud Compute. Excerpts leave this iPhone." : {
+      "shouldTranslate" : false,
+      "comment" : "Debug builds only (model picker): not translated."
     },
     "Dedication, e.g. For our 5th anniversary" : {
       "localizations" : {
@@ -5019,6 +5031,10 @@
           }
         }
       }
+    },
+    "Private Cloud Compute" : {
+      "shouldTranslate" : false,
+      "comment" : "Debug builds only (model picker): not translated."
     },
     "Pro" : {
       "shouldTranslate" : false
