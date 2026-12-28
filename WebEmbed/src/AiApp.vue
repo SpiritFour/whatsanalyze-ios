@@ -137,15 +137,16 @@
           <p v-if="mode.id === 'cloud' && appPro && allowance" class="mode-card__allowance">
             {{ allowance.remaining ? t("toolsAi.cloudAllowance", allowance) : t("toolsAi.cloudAllowanceOut") }}
           </p>
+          <!-- Names the AI provider next to the button: App Review 5.1.2(i) -->
           <p v-if="mode.id === 'cloud'" class="mode-card__fineprint">
-            {{ t("toolsAi.cloudConsent") }}
+            {{ t("appAi.leavesText") }}
           </p>
         </div>
       </div>
 
       <details class="sent-preview">
         <summary>{{ t("toolsAi.previewToggle") }}</summary>
-        <p><strong>{{ t("appAi.leaves") }}:</strong> {{ t("appAi.leavesText") }}</p>
+        <p><strong>{{ t("appAi.leaves") }}:</strong> {{ t("toolsAi.cloudConsent") }}</p>
         <p>{{ t("toolsAi.previewText") }}</p>
         <pre>{{ cloudPreview }}</pre>
       </details>
