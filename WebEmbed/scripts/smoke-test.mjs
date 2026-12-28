@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseString } from "whatsapp-chat-parser";
 import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH ?? "playwright");
@@ -413,6 +414,38 @@ const parts = {
       if (!ok) process.exitCode = 1;
       await view.close();
     }
+  },
+  // Another messenger's export: one chat is written down as a WhatsApp export
+  // the site's own parser reads back the same; of several, one is picked.
+  async imports() {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      window.webkit = { messageHandlers: { ready: { postMessage() {} } } };
+    });
+    await page.goto(`http://127.0.0.1:${port}/pdf.html`);
+    await page.waitForFunction(() => window.WhatsAnalyzePDF);
+    const message = (id, date, from, text) => ({ id, type: "message", date, date_unixtime: String(Date.parse(`${date}Z`) / 1000), from, from_id: `user${from}`, text });
+    const chat = (name, id) => ({
+      name, type: "personal_chat", id,
+      messages: [
+        message(1, "2026-03-04T10:00:01", "Mia", "hi: how are you?"),
+        message(2, "2026-05-06T11:00:02", "Jonas", "good\nand you?"),
+        message(3, "2026-05-07T12:00:03", "Mia", "fine 🎉"),
+      ],
+    });
+    const run = (json, pick) =>
+      page.evaluate((r) => window.WhatsAnalyzePDF.importChat(r), {
+        url: `data:application/json,${encodeURIComponent(JSON.stringify(json))}`, name: "result.json", pick,
+      });
+    const one = await run(chat("Mia", 1));
+    const back = (await parseString(one.text ?? "")).map((m) => `${m.author}|${m.message}|${m.date.getMonth() + 1}`);
+    const all = { chats: { list: [chat("Mia", 1), chat("Lena", 2)] } };
+    const several = await run(all);
+    const picked = several.chats ? await run(all, several.chats[1].id) : {};
+    const ok = back.join(";") === "Mia|hi: how are you?|3;Jonas|good\nand you?|5;Mia|fine 🎉|5" && several.chats?.length === 2 && !!picked.text;
+    console.log(`imports: ${ok ? "ok" : JSON.stringify({ one, back, several, picked }).slice(0, 600)}`);
+    if (!ok) process.exitCode = 1;
+    await page.close();
   },
   // "What should I reply?": the paste box without a chat, the coach with one.
   async reply() {

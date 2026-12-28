@@ -11,6 +11,11 @@ struct LibraryView: View {
     @State private var showingHelp = false
     @State private var showingSettings = false
 
+    /// WhatsApp's exports, and the other messengers' (JSON, Signal's JSON
+    /// lines, KakaoTalk's CSV).
+    private static let exportTypes: [UTType] = [.zip, .plainText, .json, .commaSeparatedText]
+        + [UTType(filenameExtension: "jsonl")].compactMap { $0 }
+
     var body: some View {
         Group {
             if library.chats.isEmpty {
@@ -48,7 +53,7 @@ struct LibraryView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.zip, .plainText]) { result in
+        .fileImporter(isPresented: $choosingFile, allowedContentTypes: Self.exportTypes) { result in
             if case .success(let url) = result {
                 Task { await library.importFile(url) }
             }

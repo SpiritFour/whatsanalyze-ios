@@ -25,6 +25,7 @@ import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
 import "~/assets/reset.css";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
+import { importChat } from "./importChat";
 import { designAssets, type PdfImages } from "./pdfImages";
 import { createWebI18n, native, useLocale } from "./common";
 import { filtered, filteredExported, pdfChat, pdfLabels, pdfOptions, type WebMedia } from "./pdfChat";
@@ -221,6 +222,8 @@ async function renderCourtBlob(request: CourtRequest): Promise<Blob> {
 }
 
 const api = {
+  /** Another messenger's export as a WhatsApp one (importChat.ts). */
+  importChat,
   /** The court transcript, as base64. */
   async renderCourt(request: CourtRequest): Promise<string> {
     return blobToBase64(await renderCourtBlob(request));

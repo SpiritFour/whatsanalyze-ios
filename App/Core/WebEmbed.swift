@@ -87,6 +87,43 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         )
     }
 
+    // MARK: Other messengers
+
+    /// One chat of an export that holds several.
+    struct OfferedChat: Identifiable, Hashable, Sendable {
+        let id: String
+        let title: String
+        let messages: Int
+    }
+
+    enum Imported {
+        /// The chat, written as a WhatsApp export.
+        case chat(text: String, title: String?)
+        case several([OfferedChat])
+    }
+
+    /// Files handed to the page, at `/import/`.
+    nonisolated static let importFolder = FileManager.default.temporaryDirectory.appendingPathComponent("import", isDirectory: true)
+
+    /// Reads another messenger's export (Telegram, Signal, Instagram,
+    /// Messenger, LINE, KakaoTalk) with the website's importer. `name` is a
+    /// file in `importFolder`.
+    func importChat(_ name: String, pick: String? = nil) async throws -> Imported {
+        let webView = try await page("pdf.html")
+        var url = Self.url("import")
+        url.append(path: name)
+        let request: [String: Any] = ["url": url.absoluteString, "name": name, "pick": pick.map { $0 as Any } ?? NSNull()]
+        let result = try await webView.callAsyncJavaScript(
+            "return await window.WhatsAnalyzePDF.importChat(request)", arguments: ["request": request], contentWorld: .page
+        ) as? [String: Any]
+        if let text = result?["text"] as? String { return .chat(text: text, title: result?["title"] as? String) }
+        guard let chats = result?["chats"] as? [[String: Any]] else { throw Failure.badResult }
+        return .several(chats.compactMap { chat in
+            guard let id = chat["id"] as? String else { return nil }
+            return OfferedChat(id: id, title: chat["title"] as? String ?? id, messages: (chat["messages"] as? NSNumber)?.intValue ?? 0)
+        })
+    }
+
     /// Runs one of the page's render functions; the PDF comes back as base64.
     private func render(_ script: String, request: [String: Any], fileName: String) async throws -> URL {
         let webView = try await page("pdf.html")
@@ -241,12 +278,14 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
         let path = url.path
         let (folder, file): (URL, URL) = if let mediaRoot, path.hasPrefix("/media/") {
             (mediaRoot, mediaRoot.appendingPathComponent(String(path.dropFirst("/media/".count))))
+        } else if path.hasPrefix("/import/") {
+            (WebEmbed.importFolder, WebEmbed.importFolder.appendingPathComponent(String(path.dropFirst("/import/".count))))
         } else {
             (root, root.appendingPathComponent(path))
         }
         // Nothing outside the folder, whatever the path says.
         guard file.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/"),
-              let data = try? Data(contentsOf: file) else {
+              let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }

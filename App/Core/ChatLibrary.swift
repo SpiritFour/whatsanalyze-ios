@@ -55,6 +55,13 @@ final class ChatLibrary {
     var importProgress: ImportProgress?
     var importError: String?
     private var isImportingInbox = false
+    /// An export with several chats: which one to add (RootView asks).
+    struct Choice: Identifiable {
+        let id = UUID()
+        let file: String
+        let chats: [WebEmbed.OfferedChat]
+    }
+    var choice: Choice?
 
     private let store = AppGroup.library
     private let inbox = AppGroup.inbox
@@ -102,9 +109,54 @@ final class ChatLibrary {
             added([saved], source: "open_in")
             open(saved.id)
         } catch {
+            // Not a WhatsApp export: another messenger's, perhaps.
+            if error is ChatArchive.Failure || error is ChatLibraryStore.Failure, await importOther(url) { return }
             Telemetry.chatNotAdded(error)
             importError = Self.describe(error)
         }
+    }
+
+    /// Adds another messenger's export through the website's importer; false
+    /// if it isn't one either.
+    private func importOther(_ url: URL) async -> Bool {
+        let folder = WebEmbed.importFolder, name = url.lastPathComponent
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try? FileManager.default.removeItem(at: folder)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: url, to: folder.appendingPathComponent(name))
+            }.value
+            return try await add(imported: WebEmbed.shared.importChat(name), from: name)
+        } catch {
+            return false
+        }
+    }
+
+    /// The chat picked from an export with several.
+    func choose(_ chat: WebEmbed.OfferedChat, from choice: Choice) async {
+        self.choice = nil
+        isImporting = true
+        defer { isImporting = false }
+        do {
+            _ = try await add(imported: WebEmbed.shared.importChat(choice.file, pick: chat.id), from: choice.file, title: chat.title)
+        } catch {
+            Telemetry.chatNotAdded(error)
+            importError = Self.describe(error)
+        }
+    }
+
+    private func add(imported: WebEmbed.Imported, from file: String, title: String? = nil) async throws -> Bool {
+        switch imported {
+        case .several(let chats):
+            choice = Choice(file: file, chats: chats)
+        case .chat(let text, let name):
+            let store = store
+            let title = title ?? name ?? (file as NSString).deletingPathExtension
+            let saved = try await Task.detached(priority: .userInitiated) { try store.add(text: text, title: title) }.value
+            added([saved], source: "open_in")
+            open(saved.id)
+        }
+        return true
     }
 
     /// Picks up what the share extension saved while the app was away,

@@ -32,6 +32,25 @@ struct RootView: View {
                     .background(.regularMaterial, in: .rect(cornerRadius: 20))
             }
         }
+        .sheet(item: $library.choice) { choice in
+            NavigationStack {
+                List(choice.chats) { chat in
+                    Button {
+                        Task { await library.choose(chat, from: choice) }
+                    } label: {
+                        HStack {
+                            Text(verbatim: chat.title).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Text(chat.messages, format: .number).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                }
+                .navigationTitle(Text("Which chat?", tableName: "Hub"))
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { library.choice = nil } }
+                }
+            }
+        }
         .alert("Couldn't add this chat", isPresented: Binding(
             get: { library.importError != nil },
             set: { if !$0 { library.importError = nil } }
