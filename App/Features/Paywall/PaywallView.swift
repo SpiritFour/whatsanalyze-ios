@@ -19,13 +19,74 @@ struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        SubscriptionStoreView(productIDs: ProductID.paywallOrder) {
-            VStack(spacing: 12) {
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 44))
+        // Under the store view, not over it: as an inset these covered its
+        // Subscribe button.
+        VStack(spacing: 0) {
+            storeView
+            // "Already Pro on the web?" sits outside the store view: while
+            // StoreKit loads, or when it can't (offline, another region), the
+            // store view shows only a spinner or an error, and the link must
+            // still be there.
+            AlreadyProOnWebLink()
+            if chatFingerprint != nil { chatOffer }
+        }
+        // A chat unlock carries its chat, so it is restored with the purchase.
+        .inAppPurchaseOptions { product in
+            Store.purchaseOptions(for: product, chatFingerprint: chatFingerprint)
+        }
+        .onInAppPurchaseStart { product in
+            Telemetry.checkoutStarted(product)
+            if product.id == ProductID.chatPDF {
+                store.willPurchaseChat(fingerprint: chatFingerprint)
+            }
+        }
+        .onInAppPurchaseCompletion { _, result in
+            if case .success(.success(let verification)) = result {
+                await store.handle(verification, purchased: true)
+                dismiss()
+            }
+        }
+        // Pro arrived another way (restored, or bought on another device).
+        .onChange(of: store.access.isPro) { _, isPro in
+            if isPro { dismiss() }
+        }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Close") { dismiss() }
+            }
+        }
+        .screen("paywall")
+        .onAppear { Telemetry.paywallViewed(source) }
+    }
+
+    /// Opened from a chat's PDF: that chat alone, paid once (€7.99).
+    private var chatOffer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("This chat only. No account, no subscription.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            ProductView(id: ProductID.chatPDF) {
+                Image(systemName: "doc.text")
                     .foregroundStyle(.brand)
+            }
+            .productViewStyle(.compact)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var storeView: some View {
+        SubscriptionStoreView(productIDs: ProductID.paywallOrder) {
+            VStack(spacing: chatFingerprint == nil ? 12 : 8) {
+                // The one-chat offer takes its room.
+                if chatFingerprint == nil {
+                    Image(systemName: "crown.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.brand)
+                }
                 Text("WhatsAnalyze Pro")
-                    .font(.largeTitle.bold())
+                    .font(chatFingerprint == nil ? .largeTitle.bold() : .title.bold())
                 Text(reason)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -58,57 +119,6 @@ struct PaywallView: View {
         .subscriptionStorePolicyDestination(url: PolicyLinks.terms, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: PolicyLinks.privacy, for: .privacyPolicy)
         .tint(Theme.accent)
-        // "Already Pro on the web?" sits outside the store view: while
-        // StoreKit loads, or when it can't (offline, another region), the
-        // store view shows only a spinner or an error, and the link must
-        // still be there.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            AlreadyProOnWebLink()
-        }
-        .safeAreaInset(edge: .bottom) {
-            // Opened from a chat's PDF: that chat alone, paid once (€7.99).
-            if chatFingerprint != nil {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("This chat only. No account, no subscription.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    ProductView(id: ProductID.chatPDF) {
-                        Image(systemName: "doc.text")
-                            .foregroundStyle(.brand)
-                    }
-                    .productViewStyle(.compact)
-                }
-                .padding()
-                .background(.bar)
-            }
-        }
-        // A chat unlock carries its chat, so it is restored with the purchase.
-        .inAppPurchaseOptions { product in
-            Store.purchaseOptions(for: product, chatFingerprint: chatFingerprint)
-        }
-        .onInAppPurchaseStart { product in
-            Telemetry.checkoutStarted(product)
-            if product.id == ProductID.chatPDF {
-                store.willPurchaseChat(fingerprint: chatFingerprint)
-            }
-        }
-        .onInAppPurchaseCompletion { _, result in
-            if case .success(.success(let verification)) = result {
-                await store.handle(verification, purchased: true)
-                dismiss()
-            }
-        }
-        // Pro arrived another way (restored, or bought on another device).
-        .onChange(of: store.access.isPro) { _, isPro in
-            if isPro { dismiss() }
-        }
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
-            }
-        }
-        .screen("paywall")
-        .onAppear { Telemetry.paywallViewed(source) }
     }
 }
 

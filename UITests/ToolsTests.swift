@@ -139,6 +139,23 @@ final class ToolsTests: XCTestCase {
         snapshot("wrapped-1-finale")
     }
 
+    /// From a chat's PDF the paywall also offers that chat alone; Subscribe
+    /// must be there without scrolling.
+    func testPaywallFromAPDF() {
+        openSampleChat()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'PDF'")).firstMatch.tap()
+        let pro = app.buttons["Get Pro"]
+        XCTAssertTrue(pro.waitForExistence(timeout: 30), "no way to Pro on the PDF screen")
+        pro.tap()
+        let subscribe = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Subscribe'")).firstMatch
+        XCTAssertTrue(subscribe.waitForExistence(timeout: 30), "the plans did not load")
+        let web = app.buttons["paywall-web-unlock"]
+        XCTAssertTrue(web.exists)
+        sleep(1)
+        snapshot("paywall-pdf")
+        XCTAssertLessThanOrEqual(subscribe.frame.maxY, web.frame.minY + 1, "Subscribe is covered")
+    }
+
     /// A pasted message needs no chat: from the library.
     func testReplyWithoutAChat() {
         openSampleChat()
