@@ -60,7 +60,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     /// `media` is `LoadedChat.webMedia`: the photos, video posters and voice
     /// messages kept with the chat, which the pages show; `images` the
     /// design's own pictures (`PDFImages.web`).
-    func renderPDF(text: String, title: String, options: [String: Any], images: [String: Any], media: [String: Any], fullAccess: Bool) async throws -> URL {
+    func renderPDF(text: String, title: String, options: [String: Any], images: [String: Any], media: [String: Any], transcripts: [String: String], fullAccess: Bool) async throws -> URL {
         try await render(
             "return await window.WhatsAnalyzePDF.render(request)",
             request: [
@@ -70,6 +70,7 @@ final class WebEmbed: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 "options": options,
                 "images": images,
                 "media": media,
+                "transcripts": transcripts,
                 "fullAccess": fullAccess,
             ],
             fileName: Self.fileName(for: title)

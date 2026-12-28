@@ -41,6 +41,8 @@ export interface RenderRequest {
   /** The photos, video posters and voice messages the app keeps with it. */
   media?: WebMedia | null;
   images?: PdfImages;
+  /** What was said in the voice messages, by file name; printed with full access. */
+  transcripts?: Record<string, string>;
 }
 
 // In the app's web view the PDF is written on the page: a module worker
@@ -184,6 +186,7 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
     locale,
     // `options` holds only what may print, so without full access no pictures.
     assets: await designAssets(options, request.images),
+    transcripts: request.fullAccess ? (request.transcripts ?? {}) : {},
     isSample: !request.fullAccess,
     onProgress: progress,
   });

@@ -87,6 +87,7 @@ targets:
         # Store restores them after a reinstall or on another device.
         SKIncludeConsumableInAppPurchaseHistory: true
         AppGroupIdentifier: group.$(APP_BUNDLE_ID)
+        NSSpeechRecognitionUsageDescription: Writes out your chat's voice messages as text, on this iPhone.
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

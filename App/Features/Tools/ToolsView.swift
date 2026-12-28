@@ -24,6 +24,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
     case chatPDF = "whatsapp-to-pdf"
     case courtEvidence = "court-evidence"
     case proofOfRelationship = "proof-of-relationship"
+    case voiceMessages = "voice-message-transcription"
     case sameFightAgain = "same-fight-again"
     case alwaysTextingFirst = "always-texting-first"
     case losingInterest = "losing-interest"
@@ -52,12 +53,13 @@ enum ChatTool: String, CaseIterable, Identifiable {
         /// The AI screen as one of the website's AI tools opens it.
         case aiTool(ask: String?)
         case pdf(PDFToolView.Document)
+        case voice
     }
 
     var group: Group {
         switch self {
         case .aiChatAnalyzer, .inactivity, .messageCounter, .wordCounter, .chatHeatmap: .analysis
-        case .chatPDF, .courtEvidence, .proofOfRelationship: .pdf
+        case .chatPDF, .courtEvidence, .proofOfRelationship, .voiceMessages: .pdf
         case .newYearResolutions, .alwaysTextingFirst, .losingInterest, .sameFightAgain, .whatToReply: .situations
         }
     }
@@ -71,6 +73,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .whatToReply: .aiTool(ask: nil)
         case .chatPDF: .pdf(.chatBook)
         case .courtEvidence, .proofOfRelationship: .pdf(.court)
+        case .voiceMessages: .voice
         case .inactivity, .messageCounter, .wordCounter, .chatHeatmap, .alwaysTextingFirst, .losingInterest: .webPage
         }
     }
@@ -85,6 +88,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .chatPDF: "Chat to PDF"
         case .courtEvidence: "Court evidence"
         case .proofOfRelationship: "Proof of relationship"
+        case .voiceMessages: LocalizedStringKey(String(localized: "Voice messages as text", table: "Voice"))
         case .losingInterest: "Losing interest?"
         case .alwaysTextingFirst: "Always texting first?"
         case .sameFightAgain: LocalizedStringKey(String(localized: "Same fight again?", table: "CloudAI"))
@@ -103,6 +107,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .chatPDF: "The chat as a book, in the look you choose"
         case .courtEvidence: "A verbatim transcript for a court or a lawyer"
         case .proofOfRelationship: "Your history together, for a visa or an authority"
+        case .voiceMessages: LocalizedStringKey(String(localized: "Write out what was said under each one in your PDF. Transcribed on this device in English, Spanish, German and many more languages: nothing is uploaded.", table: "Voice"))
         case .losingInterest: "What the last weeks of the chat show"
         case .alwaysTextingFirst: "Who starts, and how fast each replies"
         case .sameFightAgain: LocalizedStringKey(String(localized: "Why it keeps happening, and what to try", table: "CloudAI"))
@@ -121,6 +126,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .chatPDF: "doc.richtext"
         case .courtEvidence: "building.columns"
         case .proofOfRelationship: "heart.text.square"
+        case .voiceMessages: "waveform"
         case .losingInterest: "heart.slash"
         case .alwaysTextingFirst: "arrow.uturn.right"
         case .sameFightAgain: "repeat"
@@ -140,6 +146,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .chatPDF: Color(hex: "#34d399")
         case .courtEvidence: Color(hex: "#818cf8")
         case .proofOfRelationship: Color(hex: "#fb7185")
+        case .voiceMessages: Color(hex: "#21a68d")
         case .losingInterest: Color(hex: "#f472b6")
         case .alwaysTextingFirst: Color(hex: "#2dd4bf")
         case .sameFightAgain: Color(hex: "#fb923c")
@@ -166,7 +173,8 @@ struct ToolsView: View {
         List {
             ForEach(ChatTool.Group.allCases, id: \.self) { group in
                 Section {
-                    ForEach(ChatTool.offered().filter { $0.group == group }) { tool in
+                    // Voice messages: only where the export brought some.
+                    ForEach(ChatTool.offered().filter { $0.group == group && ($0 != .voiceMessages || (loaded.saved.media?.voice ?? 0) > 0) }) { tool in
                         NavigationLink {
                             destination(tool)
                         } label: {
@@ -201,6 +209,7 @@ struct ToolsView: View {
         case .ai: AIView(loaded: loaded)
         case .aiTool(let ask): AIView(loaded: loaded, ask: ask, tool: tool.rawValue)
         case .pdf(let document): PDFToolView(loaded: loaded, document: document)
+        case .voice: VoiceView(loaded: loaded)
         }
     }
 }

@@ -379,6 +379,7 @@ struct PDFToolView: View {
                     options: options.webOptions,
                     images: images.web,
                     media: loaded.webMedia,
+                    transcripts: ChatMemory(json: library.memory(loaded.saved.id)).transcripts,
                     fullAccess: fullAccess
                 )
             case .court:

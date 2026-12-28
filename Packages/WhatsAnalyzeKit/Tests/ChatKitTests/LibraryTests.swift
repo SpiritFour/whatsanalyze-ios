@@ -75,6 +75,19 @@ final class Counter: @unchecked Sendable {
         #expect(ChatMemory(json: "not json").facts.isEmpty)
     }
 
+    @Test func voiceMessagePackets() throws {
+        let url = try #require(Bundle.module.url(forResource: "voice", withExtension: "opus", subdirectory: "Fixtures"))
+        let file = try Data(contentsOf: url)
+        let voice = try OggOpus(file)
+        #expect(voice.channels == 1)
+        #expect(voice.preSkip == 312)
+        #expect(voice.packets.allSatisfy { OggOpus.samples(in: $0) == 960 })
+        #expect(voice.packets.count > 100)
+        // Cut short: what is whole stays readable.
+        #expect(try OggOpus(file.prefix(file.count / 2)).packets.count < voice.packets.count)
+        #expect(throws: OggOpus.Failure.self) { try OggOpus(Data("RIFF....WAVE".utf8)) }
+    }
+
     @Test func rejectsTextWithoutMessages() throws {
         let store = ChatLibraryStore(directory: try tempDirectory())
         #expect(throws: ChatLibraryStore.Failure.noMessages) {

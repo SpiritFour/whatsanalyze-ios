@@ -30,6 +30,12 @@ public struct ChatMemory {
         set { document["me"] = newValue }
     }
 
+    /// What was said in the voice messages, by file name (`VoiceTranscriber`).
+    public var transcripts: [String: String] {
+        get { document["transcripts"] as? [String: String] ?? [:] }
+        set { document["transcripts"] = newValue }
+    }
+
     public var hasReadings: Bool { !(document["readings"] as? [Any] ?? []).isEmpty }
 
     /// "What we know so far", newest first.
