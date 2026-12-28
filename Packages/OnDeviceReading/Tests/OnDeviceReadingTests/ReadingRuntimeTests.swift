@@ -152,17 +152,12 @@ func scriptedAnswer(_ prompt: String) -> String {
         }
     }
 
-    /// SpiritFour/whatsanalyze#568 (still in web dev d9230b30): compose.js names the one
-    /// who laughs most from `enough` (people with 20+ messages), which is
-    /// empty in a short chat, so a short chat with many laughs throws
-    /// "laugher is undefined" and gets no reading at all. Fix it in the web
-    /// repo; this starts failing (telling you to drop it) once it's fixed.
+    /// No one has the 20 messages it takes to be named the one who laughs
+    /// most: compose.js once threw here (fixed in whatsanalyze 800edc810f).
     @Test func aShortChatFullOfLaughs() async throws {
         let runtime = try ReadingRuntime()
         let input = ReadingInput(messages: sampleChat(rounds: 1), aliases: ["Person A", "Person B"], lang: "de")
-        await withKnownIssue("web #568: compose.js reads laugher.alias when no one has 20 messages") {
-            _ = try await runtime.read(input, complete: { scriptedAnswer($0.prompt) })
-        }
+        _ = try await runtime.read(input, complete: { scriptedAnswer($0.prompt) })
     }
 
     @Test func resumesFromSavedSteps() async throws {
