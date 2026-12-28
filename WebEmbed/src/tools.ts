@@ -11,6 +11,7 @@ import { createApp, nextTick } from "vue";
 import { createPinia } from "pinia";
 import ToolsApp, { page } from "./ToolsApp.vue";
 import { toolChat } from "./toolChat";
+import "~/assets/reset.css";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
 import { createWebI18n, native, useLocale } from "./common";

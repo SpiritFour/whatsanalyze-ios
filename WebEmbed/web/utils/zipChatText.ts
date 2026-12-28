@@ -10,6 +10,8 @@
  * stored in some other way); callers then fall back to JSZip.
  */
 
+import { pickChatFile } from "~/utils/messengers";
+
 const EOCD = 0x06054b50;
 const ZIP64_LOCATOR = 0x07064b50;
 const ZIP64_EOCD = 0x06064b50;
@@ -17,8 +19,6 @@ const CENTRAL_ENTRY = 0x02014b50;
 const LOCAL_ENTRY = 0x04034b50;
 const MAX_U16 = 0xffff;
 const MAX_U32 = 0xffffffff;
-
-const CHAT_FILE = /.*(?:chat|whatsapp).*\.txt$/i;
 
 interface Entry {
   name: string;
@@ -115,22 +115,65 @@ async function listEntries(file: Blob): Promise<Entry[] | null> {
   return entries;
 }
 
-/**
- * The export's chat, picked as everywhere else on the site
- * (composables/useChatTool.ts): iOS's `_chat.txt`, else the shortest
- * chat-shaped name, else any .txt.
- */
+/** The export's chat, picked as everywhere else (utils/messengers). */
 function pickChat(entries: Entry[]): Entry | undefined {
-  const files = entries.filter(
-    (e) => !e.name.endsWith("/") && !e.name.includes("__MACOSX/"),
-  );
-  const baseName = (name: string) => name.split("/").pop() ?? name;
+  const name = pickChatFile(entries.map((e) => e.name));
+  return entries.find((e) => e.name === name);
+}
+
+/** The names of the files in a zip, read from its directory alone. */
+export async function listZipEntryNames(file: Blob): Promise<string[] | null> {
+  const entries = await listEntries(file);
+  return entries ? entries.map((e) => e.name) : null;
+}
+
+/** Read the directory once and attach readers that only slice their own entry. */
+export async function openZipEntries(file: Blob) {
+  const entries = await listEntries(file);
   return (
-    files.find((e) => baseName(e.name) === "_chat.txt") ??
-    files
-      .filter((e) => CHAT_FILE.test(baseName(e.name)))
-      .sort((a, b) => a.name.length - b.name.length)[0] ??
-    files.find((e) => e.name.toLowerCase().endsWith(".txt"))
+    entries?.map((entry) => {
+      const read = async () => {
+        if (entry.method !== 0 && entry.method !== 8)
+          throw new Error("unsupported_zip_compression");
+        const local = await bytesOf(
+          file,
+          entry.localOffset,
+          entry.localOffset + 30,
+        );
+        if (
+          local.byteLength !== 30 ||
+          local.getUint32(0, true) !== LOCAL_ENTRY ||
+          local.getUint16(6, true) & 1
+        )
+          throw new Error("unreadable_zip_entry");
+        const start =
+          entry.localOffset +
+          30 +
+          local.getUint16(26, true) +
+          local.getUint16(28, true);
+        const end = start + entry.compressedSize;
+        if (end > file.size) throw new Error("unreadable_zip_entry");
+        const data = file.slice(start, end);
+        if (entry.method === 0) return new Uint8Array(await data.arrayBuffer());
+        let decoder: DecompressionStream | undefined;
+        try {
+          decoder = new DecompressionStream("deflate-raw");
+        } catch {
+          const { inflateRaw } = await import("pako");
+          return inflateRaw(new Uint8Array(await data.arrayBuffer()));
+        }
+        return new Uint8Array(
+          await new Response(data.stream().pipeThrough(decoder)).arrayBuffer(),
+        );
+      };
+      return {
+        name: entry.name,
+        read,
+        async text() {
+          return new TextDecoder().decode(await read());
+        },
+      };
+    }) ?? null
   );
 }
 
@@ -139,7 +182,7 @@ export async function readZipChatText(file: Blob): Promise<string | null> {
   const entries = await listEntries(file);
   if (!entries) return null;
   const chat = pickChat(entries);
-  if (!chat) throw new Error("No WhatsApp chat .txt file found in the ZIP.");
+  if (!chat) throw new Error("No chat export found in the ZIP.");
   if (chat.method !== 0 && chat.method !== 8) return null;
 
   const local = await bytesOf(file, chat.localOffset, chat.localOffset + 30);

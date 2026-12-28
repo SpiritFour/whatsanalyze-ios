@@ -2,31 +2,62 @@
  * Stand-ins for what Nuxt provides on the website, for the web code running
  * in the app. Auto-imported by vite.config.js, as Nuxt auto-imports them.
  */
-import { computed, defineComponent, h, mergeProps, ref, type Ref } from "vue";
+import { computed, defineComponent, h, mergeProps, reactive, ref, type Ref } from "vue";
 
 /** The site's own URL, where the web code builds links or card footers. */
 export const SITE = "https://whatsanalyze.com";
 
-export const useRuntimeConfig = () => ({ public: { baseUrl: SITE } });
-export const useLocalePath = () => (path: string) => path;
+export const useRuntimeConfig = () => ({
+  public: { baseUrl: SITE, wrappedAi: true, sharePictureBase: "https://share.whatsanalyze.com" },
+});
 
-/** Leaving the story (e.g. "Unwrap another chat") goes back to the app. */
-export const navigateTo = async (_target: unknown) => {
-  (window as any).webkit?.messageHandlers?.close?.postMessage(true);
+type Target = string | { path?: string; query?: Record<string, unknown> };
+/** English paths: the app's links to the site are few, and it finds the language itself. */
+export const useLocalePath = () => <T extends Target>(target: T): T => target;
+
+/** The page's address, as the site's pages read it: `route.query` is set by the entry (ai.ts). */
+export const route = reactive({ path: "/", hash: "", query: {} as Record<string, string> });
+export const useRoute = () => route;
+export const useRouter = () => ({
+  currentRoute: computed(() => route),
+  push: async (target: Target) => void openLink(target),
+  replace: async () => {},
+});
+export const definePageMeta = () => {};
+
+/** The website's subscribe page: in the app its own paywall, as an app may not sell on a website. */
+const SUBSCRIBE = "/subscribe";
+const pathOf = (target: Target) =>
+  (typeof target === "string" ? target : String(target?.path ?? "")).split(/[?#]/)[0].replace(/\/$/, "");
+const post = (name: string, body: unknown = true) => {
+  const handler = (window as any).webkit?.messageHandlers?.[name];
+  handler?.postMessage(body);
+  return !!handler;
 };
+
+/** Follows a link the app has a screen for; false for one it doesn't have. */
+function openLink(target: Target): boolean {
+  const path = pathOf(target);
+  if (path === SUBSCRIBE) return post("unlock");
+  if (AI_PAGE.test(path)) {
+    const query = typeof target === "string" ? Object.fromEntries(new URL(target, SITE).searchParams) : (target?.query ?? {});
+    return post("ai", { ask: typeof query.ask === "string" ? query.ask : null });
+  }
+  return false;
+}
+
+/** Leaving the story or a tool (e.g. "Choose another chat") goes back to the app. */
+export const navigateTo = async (_target: unknown) => void post("close");
 
 export const useHead = () => {};
 
-/**
- * The website's subscribe page, which the AI report links to from a free
- * cloud preview's locked parts. In the app it opens the app's own paywall
- * (`NuxtLink` below): an app may not send anyone to buy on a website.
- */
-export const useSubscribeLink = () => computed(() => SUBSCRIBE);
-const SUBSCRIBE = "/subscribe";
+/** Nuxt's app instance: the calls themselves go to the app (shims/firebase.ts). */
+export const useNuxtApp = () => ({
+  $functions: async () => null,
+  $firebase: { addDoc: async () => Promise.reject(new Error("Not in the app")) },
+});
 
-/** Nuxt's app instance, as the AI coach asks it for `$functions`: the app calls them itself (shims/cloudModel.ts). */
-export const useNuxtApp = () => ({ $functions: null });
+export const tryUseNuxtApp = () => null;
 
 /** Nuxt's shared state by key (useSharedChat on the tool pages). */
 const states = new Map<string, Ref<unknown>>();
@@ -61,31 +92,19 @@ export const NuxtLink = defineComponent({
   props: { to: { type: [String, Object], default: "" } },
   setup(props, { slots, attrs }) {
     return () => {
-      const target = props.to as string | { path?: string; query?: Record<string, unknown> };
-      const to = typeof target === "string" ? target : String(target?.path ?? "");
-      // The subscribe page: the app's paywall (`unlock`), never the website's.
-      if (to.split(/[?#]/)[0].replace(/\/$/, "") === SUBSCRIBE) {
-        const unlock = (window as any).webkit?.messageHandlers?.unlock;
-        if (!unlock) return h("span", attrs, slots.default?.());
+      const target = props.to as Target;
+      const path = pathOf(target);
+      if (path === SUBSCRIBE || AI_PAGE.test(path)) {
         const open = (event: Event) => {
           event.preventDefault();
-          unlock.postMessage(true);
-        };
-        return h("a", mergeProps(attrs, { href: "#", role: "button", onClick: open }), slots.default?.());
-      }
-      const toApp = (window as any).webkit?.messageHandlers?.ai;
-      if (toApp && AI_PAGE.test(to.split(/[?#]/)[0])) {
-        const query = typeof target === "string" ? Object.fromEntries(new URL(target, SITE).searchParams) : (target?.query ?? {});
-        const ask = typeof query.ask === "string" ? query.ask : null;
-        const open = (event: Event) => {
-          event.preventDefault();
-          // The page stays behind the AI screen: back from it, the chip
-          // should not look picked.
+          // The page stays behind the screen that opens: back from it, a
+          // chip should not look picked.
           (event.currentTarget as HTMLElement | null)?.blur();
-          toApp.postMessage({ ask });
+          openLink(target);
         };
         return h("a", mergeProps(attrs, { href: "#", role: "button", onClick: open }), slots.default?.());
       }
+      const to = typeof target === "string" ? target : path;
       const href = /^https?:/.test(to) ? to : `${SITE}${to}`;
       return h("a", { ...attrs, href, target: "_blank", rel: "noopener" }, slots.default?.());
     };

@@ -1,3 +1,4 @@
+import { openShareSheet } from "~/utils/wrapped/shareSheet";
 /**
  * The image people post: a 1080×1920 card, the size of a WhatsApp status or
  * an Instagram story, drawn on a canvas.
@@ -364,6 +365,17 @@ export async function renderCard(spec: CardSpec): Promise<Blob> {
   });
 }
 
+/** The browser hands images to the share screen. */
+export function canShareImages() {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    !!navigator.canShare?.({
+      files: [new File([""], `card.${CARD_EXTENSION}`, { type: CARD_TYPE })],
+    })
+  );
+}
+
 export type ShareOutcome = "shared" | "saved" | "cancelled";
 
 function saveBlob(image: Blob, fileName: string) {
@@ -378,12 +390,42 @@ function saveBlob(image: Blob, fileName: string) {
 }
 
 /** iPhone and iPad, the iPad that calls itself a Mac included. */
-function isIOS() {
+export function isIOS() {
   if (typeof navigator === "undefined") return false;
   return (
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   );
+}
+
+/**
+ * Copies `text` inside the tap, without awaiting anything: Safari opens the
+ * share sheet only straight from a gesture, so a copy made just before it
+ * can't wait for the clipboard API's promise. The old copy command first,
+ * which answers at once; the clipboard API where that is refused. True when
+ * the text was copied, or handed to the clipboard API.
+ */
+export function copyInGesture(text: string): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    // Read-only, so iOS doesn't raise the keyboard for it.
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const copied = document.execCommand("copy");
+    area.remove();
+    if (copied) return true;
+  } catch {
+    // Refused: try the clipboard API below.
+  }
+  if (!navigator.clipboard?.writeText) return false;
+  navigator.clipboard.writeText(text).catch(() => {});
+  return true;
 }
 
 /**
@@ -393,8 +435,9 @@ function isIOS() {
  *
  * On iOS the image goes alone. Given a picture and a text, WhatsApp there
  * (and Messages) takes one of the two, often the text, and the card never
- * arrives. The card names the site itself. Android sends the text along as
- * the picture's caption.
+ * arrives. The card names the site itself, and a link that should go with
+ * it is copied in the same tap (copyInGesture, useWrappedCard). Android
+ * sends the text along as the picture's caption, if there is one.
  */
 export async function shareImage(
   image: Blob,
@@ -408,8 +451,8 @@ export async function shareImage(
     navigator.canShare?.({ files: [file] })
   ) {
     try {
-      await navigator.share(
-        isIOS() ? { files: [file] } : { files: [file], text },
+      await openShareSheet(
+        isIOS() || !text ? { files: [file] } : { files: [file], text },
       );
       return "shared";
     } catch (error) {

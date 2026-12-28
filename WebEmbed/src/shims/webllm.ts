@@ -10,3 +10,6 @@ export class MLCEngine {
   }
   chat = { completions: { create: () => Promise.reject(new Error("WebLLM is not part of the app")) } };
 }
+export const modelLibURLPrefix = "";
+export const prebuiltAppConfig = { model_list: [] };
+export const deleteModelInCache = () => Promise.resolve();

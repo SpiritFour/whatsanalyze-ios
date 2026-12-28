@@ -1,11 +1,10 @@
 /**
- * What the AI page (AiApp.vue) and the stand-ins for the website's stores
- * (shims/subscription.ts, shims/library.ts) share.
+ * What the app tells the AI pages, for the stand-ins of the website's stores
+ * (shims/subscription.ts, shims/localModel.ts).
  */
 import { ref } from "vue";
 
-/** Pro in the app: App Store Pro, or Pro from the website. Set by ai.ts. */
+/** Pro in the app: App Store Pro, or Pro from the website. */
 export const appPro = ref(false);
-
-/** The coach conversation that goes with the reading shown. */
-export const keptCoach = ref<{ summary: string; turns: unknown[] } | null>(null);
+/** Whether Apple's on-device model can run: "available", or why not. */
+export const appOnDevice = ref("available");

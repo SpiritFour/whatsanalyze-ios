@@ -46,3 +46,33 @@ export async function parseChatText(text: string) {
 
 export const native = (name: string, body: unknown = true) =>
   (window as any).webkit?.messageHandlers?.[name]?.postMessage(body);
+
+/**
+ * Sharing goes to the app's share sheet (`share`, which replies once it is
+ * closed): a web view's own navigator.share is not on every iOS version, and
+ * its download fallback goes nowhere in an app. Called before the page is
+ * made, as Share.vue looks for it once, when it is created.
+ */
+export function bridgeShare() {
+  const share = (window as any).webkit?.messageHandlers?.share;
+  if (!share) return;
+  const toBase64 = async (blob: Blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(binary);
+  };
+  Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+  Object.defineProperty(navigator, "share", {
+    configurable: true,
+    value: async (data: ShareData) => {
+      const file = data.files?.[0];
+      const shared = await share.postMessage({
+        text: [data.text, data.url].filter(Boolean).join("\n"),
+        ...(file ? { name: file.name, data: await toBase64(file) } : {}),
+      });
+      // As the browser says it: the reader closed the sheet.
+      if (shared === false) throw new DOMException("Share canceled", "AbortError");
+    },
+  });
+}

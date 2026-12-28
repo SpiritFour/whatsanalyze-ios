@@ -17,14 +17,10 @@
           </div>
         </div>
 
-        <!-- Right under the title: 85% of the subscription checkouts with a
-             known origin start on the AI page, and this card is the way there
-             from here. It used to sit under every chart, behind a scroll
-             button. -->
-        <LazyAiAskAiCard
+        <!-- Right under the title: this card is the way to the AI from here. -->
+        <AiAskAiCard
           v-if="!shared && chat?.chatObject"
-          :messages="chat.chatObject"
-          :attachments="attachments"
+          :chat-data="chatData"
           data-html2canvas-ignore
           remove-height-in-html2-canvas
         />
@@ -48,8 +44,7 @@
         <!-- The situation pages' answers, worked out from this chat. -->
         <LazyChartsResultsLenses
           v-if="!shared && chat?.chatObject"
-          :messages="chat.chatObject"
-          :attachments="attachments"
+          :chat-data="chatData"
           data-html2canvas-ignore
           remove-height-in-html2-canvas
         />
@@ -143,7 +138,7 @@
 </template>
 
 <script lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 /** The chat on screen, a Chat from utils/transformChatData.js; set by analytics.ts. */
 export const chat = ref<any>(null);
@@ -156,10 +151,9 @@ export const chat = ref<any>(null);
  * reorders cards there, copy the block again (see README.md).
  */
 
-// Results.vue's props, as the app has them: never someone's shared link,
-// and the app keeps no attachment files for the web code to hand over.
+// Results.vue's props, as the app has them: never someone's shared link.
 const shared = false;
-const attachments: unknown[] = [];
+const chatData = computed(() => ({ messages: chat.value.chatObject, attachments: [], sample: false }) as any);
 </script>
 
 <style>

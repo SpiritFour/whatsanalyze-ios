@@ -71,7 +71,10 @@ const toolStandIns = {
   LandingQuotes: "Nothing",
   LandingDocMock: "Nothing",
   LibraryOffer: "Nothing",
-  AiReport: "Nothing",
+  AiExamples: "Nothing",
+  AiHowItWorks: "Nothing",
+  MessengerExportSteps: "Nothing",
+  LandingMessengerExportSteps: "Nothing",
 };
 
 /**
@@ -89,21 +92,23 @@ export default defineConfig({
   publicDir: resolve(web, "static"),
   resolve: {
     alias: [
-      // Stand-ins first: analytics go to the app, and it has no share links.
+      // Stand-ins first. Analytics go to the app, which has no crash reports.
       { find: /^~\/composables\/useAnalytics(\.ts)?$/, replacement: resolve(shims, "analytics.ts") },
-      { find: /^~\/utils\/wrapped\/sharing\/firestore(\.ts)?$/, replacement: resolve(shims, "firestore.ts") },
-      // Tool pages: the app hands them its chat, and shows no AI or library offers.
+      { find: /^~\/utils\/sentry(\.ts)?$/, replacement: resolve(shims, "sentry.ts") },
+      // Cloud Functions and share links go through the app.
+      { find: /^firebase\/(app|functions|firestore\/lite)$/, replacement: resolve(shims, "firebase.ts") },
+      // The app hands the pages its chat, and what is kept with it.
       { find: /^~\/components\/tools\/ToolDropzone\.vue$/, replacement: resolve(shims, "ToolDropzone.vue") },
-      { find: /^~\/components\/(ai\/AiReport|library\/LibraryOffer)\.vue$/, replacement: resolve(shims, "Nothing.vue") },
-      { find: /^~\/utils\/ai\/report(\.ts)?$/, replacement: resolve(shims, "aiReport.ts") },
-      // The cloud AI goes through the app, which adds who is asking; the AI
-      // coach's library and subscription are the app's (src/ai.ts).
-      { find: /^~\/utils\/ai\/cloudModel(\.ts)?$/, replacement: resolve(shims, "cloudModel.ts") },
-      { find: /^~\/stores\/subscription(\.ts)?$/, replacement: resolve(shims, "subscription.ts") },
+      { find: /^~\/components\/landing\/ChatHero\.vue$/, replacement: resolve(shims, "ChatHero.vue") },
       { find: /^~\/composables\/useLibrary(\.ts)?$/, replacement: resolve(shims, "library.ts") },
-      // AI: Apple's on-device model instead of a downloaded one; no Sentry.
+      { find: /^~\/stores\/subscription(\.ts)?$/, replacement: resolve(shims, "subscription.ts") },
+      { find: /^~\/composables\/useAiFlow(\.ts)?$/, replacement: resolve(shims, "aiFlow.ts") },
+      { find: /^~\/components\/(library\/LibraryOffer|situations\/what-to-reply\/ReplyExample)\.vue$/, replacement: resolve(shims, "Nothing.vue") },
+      // Apple's on-device model instead of a downloaded one.
+      { find: /^~\/utils\/ai\/localModel(\.ts)?$/, replacement: resolve(shims, "localModel.ts") },
       { find: /^@mlc-ai\/web-llm$/, replacement: resolve(shims, "webllm.ts") },
-      { find: /^@sentry\/nuxt$/, replacement: resolve(shims, "sentry.ts") },
+      { find: /^#imports$/, replacement: resolve(shims, "nuxt.ts") },
+      { find: /^#harfbuzz$/, replacement: resolve(here, "node_modules/harfbuzzjs/dist/harfbuzz.js") },
       { find: /^~\//, replacement: `${web}/` },
       { find: /^#i18n$/, replacement: "vue-i18n" },
     ],
@@ -112,6 +117,8 @@ export default defineConfig({
     "import.meta.client": "true",
     "import.meta.server": "false",
     "import.meta.dev": "false",
+    // Links the pages make are the website's (share links).
+    "window.location.origin": JSON.stringify("https://whatsanalyze.com"),
   },
   plugins: [
     mdiIcons(),
@@ -131,13 +138,16 @@ export default defineConfig({
             "useSeoMeta",
             "piniaPluginPersistedstate",
             "useState",
-            "useSubscribeLink",
             "useNuxtApp",
+            "useRoute",
+            "useRouter",
+            "definePageMeta",
           ],
         },
         { [resolve(web, "composables/useToolPage.ts")]: ["useToolBreadcrumbs", "useToolSchema", "useBreadcrumbSchema"] },
         // The results' AI card and lenses hand the chat to the AI page by it.
         { [resolve(web, "composables/useChatTool.ts")]: ["useSharedChat"] },
+        { [resolve(web, "composables/useSubscribeLink.ts")]: ["useSubscribeLink"] },
         { [resolve(web, "stores/wrapped/stats.ts")]: ["useStatsStore"] },
         { [resolve(web, "stores/wrapped/userDataStore.ts")]: ["useUserDataStore"] },
       ],

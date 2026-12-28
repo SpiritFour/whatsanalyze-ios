@@ -1,3 +1,4 @@
+import { messageAttachments } from "./messageAttachments";
 import moment from "moment";
 
 /**
@@ -124,13 +125,22 @@ export function buildTranscript(messages, participants = []) {
       lineNumber: index + 1,
       timestamp: formatExactTimestamp(message.date),
       speaker: isSystem ? SYSTEM_SPEAKER : message.author,
-      text: normalizeMessageText(message.message),
+      text: normalizeMessageText(
+        [
+          message.message,
+          ...messageAttachments(message)
+            .slice(1)
+            .map(({ label, fileName }) => label || `<attached: ${fileName}>`),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      ),
       isSystem,
       exhibit: null,
     };
 
-    const fileName = message.attachment?.fileName;
-    if (fileName) {
+    const labels = [];
+    for (const { fileName } of messageAttachments(message)) {
       const exhibit = {
         label: exhibitLabel(exhibits.length),
         lineNumber: row.lineNumber,
@@ -143,8 +153,9 @@ export function buildTranscript(messages, participants = []) {
         size: null,
       };
       exhibits.push(exhibit);
-      row.exhibit = exhibit.label;
+      labels.push(exhibit.label);
     }
+    if (labels.length) row.exhibit = labels.join(", ");
 
     if (isSystem) system += 1;
     if (isDeletedMessage(message)) deleted += 1;
@@ -205,7 +216,8 @@ export function buildMonthlyCounts(messages, participants = []) {
     if (Number.isNaN(date.getTime())) return;
     const month = moment(date).format("YYYY-MM");
     if (!people.includes(message.author)) people.push(message.author);
-    const row = counts.get(month) || {};
+    // No prototype: a contact saved as "constructor" is a name like any other.
+    const row = counts.get(month) || Object.create(null);
     row[message.author] = (row[message.author] || 0) + 1;
     counts.set(month, row);
   });
@@ -220,7 +232,7 @@ export function buildMonthlyCounts(messages, participants = []) {
     cursor.add(1, "month")
   ) {
     const month = cursor.format("YYYY-MM");
-    const row = counts.get(month) || {};
+    const row = counts.get(month) || Object.create(null);
     const perPerson = people.map((person) => row[person] || 0);
     months.push({
       month,

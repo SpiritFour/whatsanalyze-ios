@@ -1,5 +1,6 @@
 import type { Component, ComputedRef, InjectionKey } from "vue";
 import { inject } from "vue";
+import { initialLetters } from "~/utils/initials";
 
 /** One slide of the story, as pages/wrapped/results.vue lines them up. */
 export interface StorySlide {
@@ -17,6 +18,8 @@ export interface StoryControls {
   pause(_reason: string): void;
   resume(_reason: string): void;
   next(): void;
+  /** Jump to the slide of this name, if the story has it. */
+  open(_name: string): void;
 }
 
 /** What the results page tells every slide about this story. */
@@ -27,6 +30,42 @@ export interface StoryContext {
   isSample: ComputedRef<boolean>;
   /** The guesses so far, by question. */
   guesses: Record<string, { picked: string; right: boolean }>;
+  /**
+   * The illustrated share picture (utils/wrapped/picture.ts): whether to ask
+   * the reader for it now (their own story, not asked before), and their
+   * answer.
+   */
+  picture?: {
+    ask: ComputedRef<boolean>;
+    answer: (_granted: boolean) => void;
+  };
+  /**
+   * The reader's group in the picture test (utils/wrapped/pictureTest.js) on
+   * their own story; null on someone else's story or the sample.
+   */
+  pictureArm?: ComputedRef<string | null>;
+  /** The AI slides on the reader's own story (utils/wrapped/aiSlides.ts). */
+  ai?: {
+    /** Pro or Ultra: made with their login. */
+    subscribed: ComputedRef<boolean>;
+    make: () => void;
+    /** Keeps what the slides are made from; false when the chat is gone. */
+    prepare: () => Promise<boolean>;
+  };
+  /**
+   * Who the reader is in their own chat, so the story marks them as "you".
+   * Answered in the upload box ("Which one is you?"); never for a shared
+   * story or the sample, where the reader isn't anyone in the chat.
+   */
+  me?: {
+    /** The reader's name in the chat, or null when it isn't known. */
+    name: ComputedRef<string | null>;
+  };
+  /**
+   * Opens the upload over somebody else's story, at the export steps, for
+   * a Wrapped of the reader's own.
+   */
+  makeYours?: () => void;
 }
 
 export const STORY_CONTROLS: InjectionKey<StoryControls> =
@@ -37,6 +76,7 @@ const noControls: StoryControls = {
   pause() {},
   resume() {},
   next() {},
+  open() {},
 };
 
 /** The carousel's controls; harmless outside one. */
@@ -57,7 +97,7 @@ export function shortName(name: string): string {
 
 /** "E." — for a card that should not name anyone. */
 export function initial(name: string): string {
-  const letter = [...shortName(name)].find((char) => /\p{L}|\p{N}/u.test(char));
+  const [letter] = initialLetters(name, 1);
   return letter ? `${letter.toUpperCase()}.` : "?";
 }
 

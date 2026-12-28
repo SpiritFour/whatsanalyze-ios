@@ -22,6 +22,7 @@ import { renderCourtPdf } from "~/utils/pdf/court";
 import { parseChatFile } from "~/composables/useChatTool";
 import { resolveStyle } from "~/utils/pdf/chatDesign";
 import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
+import "~/assets/reset.css";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
 import { createWebI18n, native, useLocale } from "./common";

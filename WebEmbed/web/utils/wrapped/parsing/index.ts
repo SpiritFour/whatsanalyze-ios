@@ -15,14 +15,26 @@ import { getTimeData } from "~/utils/wrapped/parsing/analyzer/timeDeltaAnalyzer"
 import { getActiveDates } from "~/utils/wrapped/parsing/analyzer/activeDatesAnalyzer";
 import { getNumberOfMessagesPerMonth } from "~/utils/wrapped/parsing/analyzer/messagesPerMonthAnalyzer";
 import JSZip from "jszip";
-import * as whatsapp from "whatsapp-chat-parser";
 import { z } from "zod";
 import { getFirstMessages } from "~/utils/wrapped/parsing/analyzer/firstMessagesAnalyzer";
 import { getEmojiOverTime } from "~/utils/wrapped/parsing/analyzer/emojiOverTimeAnalyzer";
 import { getTargetYear } from "~/utils/wrapped/dateUtils";
-import { isSystemMessage } from "~/utils/systemMessages";
+import {
+  SYSTEM_AUTHOR,
+  isSystemMessage,
+  markSystemMessages,
+} from "~/utils/systemMessages";
 import { getHighlights } from "~/utils/wrapped/highlights";
 import { readZipChatText } from "~/utils/zipChatText";
+import { isSignalExport } from "~/utils/messengers/signal";
+import { pickChatFile } from "~/utils/messengers";
+import { parseWhatsAppExport } from "~/utils/messengers/whatsapp";
+import { isLineExport, parseLineExport } from "~/utils/messengers/line";
+import {
+  isKakaoTalkExport,
+  parseKakaoTalkExport,
+} from "~/utils/messengers/kakaotalk";
+import type { WrappedAiSlides } from "~/functions/src/ai/wrappedSlidesPrompt";
 
 export interface ParserResult {
   getMostUsedEmojis: EmojiAnalysis;
@@ -37,6 +49,8 @@ export interface ParserResult {
    * existed, which then plays the slides that do without them.
    */
   getHighlights?: Highlights | null;
+  /** The AI's cards, only in a story shared by someone who has them. */
+  aiSlides?: WrappedAiSlides | null;
 }
 
 class Parser {
@@ -52,15 +66,29 @@ class Parser {
       getFirstMessages: z.custom<FirstMessageAnalytics>(),
       getEmojiOverTime: z.custom<EmojiOverTimeAnalysis>(),
       getHighlights: z.custom<Highlights | null>().optional(),
+      aiSlides: z.custom<WrappedAiSlides | null>().optional(),
     }) as z.ZodType<ParserResult>;
   }
 
   async run(file: File): Promise<ParserResult> {
     const textData = await this.readFile(file);
-    const messages = await whatsapp.parseString(textData, {
-      parseAttachments: true,
-    });
-    return this.analyze(messages);
+    // Wrapped selects Signal chats on the page and sends messages instead.
+    if (isSignalExport(textData)) throw new Error("signal_chat_not_selected");
+    // LINE and KakaoTalk export one chat as text, read by their own parsers.
+    const textExport = isLineExport(textData)
+      ? parseLineExport
+      : isKakaoTalkExport(textData)
+        ? parseKakaoTalkExport
+        : null;
+    if (textExport) {
+      const [chat] = textExport(textData);
+      if (!chat) throw new Error("no_messages");
+      return this.analyze(chat.messages);
+    }
+    const messages = await parseWhatsAppExport(textData);
+    // As on every other page: iOS writes a group's own events under the
+    // group's name, and Meta AI is no member either.
+    return this.analyze(markSystemMessages(messages));
   }
 
   /**
@@ -98,26 +126,13 @@ class Parser {
       if (text !== null) return text;
       const arrayBuffer = await file.arrayBuffer();
       const zip = await JSZip.loadAsync(arrayBuffer);
-      // iOS names the chat _chat.txt. Any other .txt in the archive can be an
-      // attachment, even another chat's export sent in this one.
-      const chat = zip.file("_chat.txt");
-      if (chat) return await chat.async("text");
-      for (const fileName of Object.keys(zip.files)) {
-        const entry = zip.files[fileName];
-        if (
-          !entry.dir &&
-          fileName.endsWith(".txt") &&
-          !fileName.includes("__MACOSX/")
-        ) {
-          return await entry.async("text");
-        }
-      }
+      // Picked as everywhere else: an attachment can be a .txt too, even
+      // another chat's export sent in this one.
+      const chat = pickChatFile(Object.keys(zip.files));
+      if (chat) return await zip.file(chat)!.async("text");
     }
     // Some phones hand over a .txt with no type at all.
-    if (
-      file.type === "text/plain" ||
-      file.name.toLowerCase().endsWith(".txt")
-    ) {
+    if (file.type === "text/plain" || /\.(?:txt|jsonl|csv)$/i.test(file.name)) {
       return await file.text();
     }
     throw new Error("Unsupported file type");
@@ -127,7 +142,7 @@ class Parser {
     const ignoredMessagePatterns = [/is a contact\.$/i];
 
     const nonIgnored = messages.filter((msg) => {
-      if (msg.author === null) return false;
+      if (msg.author === null || msg.author === SYSTEM_AUTHOR) return false;
       if (isSystemMessage(msg.message)) return false;
       const normalizedMessage = msg.message.replace(/\u200e/g, "").trim();
       return !ignoredMessagePatterns.some((pattern) =>

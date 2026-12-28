@@ -5,5 +5,13 @@
  */
 import { ref } from "vue";
 
-export const toolChat = { text: "" };
+export const toolChat = {
+  text: "",
+  /** The built-in sample chat, which has premade AI readings. */
+  sample: false,
+  /** Which participant the reader is, once they said. */
+  me: null as string | null,
+  /** The page's hero holds the tool itself ("What should I reply?"): shown. */
+  showHero: false,
+};
 export const analyzed = ref(false);

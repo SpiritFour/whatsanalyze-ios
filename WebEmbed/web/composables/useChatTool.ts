@@ -1,7 +1,27 @@
-import { parseString } from "whatsapp-chat-parser";
-import JSZip from "jszip";
-import { markSystemMessages } from "~/utils/systemMessages";
-import { sha256Hex } from "~/utils/courtEvidence";
+import type JSZip from "jszip";
+import {
+  META_HTML,
+  META_JSON_REQUIRED,
+  NO_CHAT_CHOSEN,
+  SIGNAL_FILE,
+  TELEGRAM_FILE,
+  TELEGRAM_HTML,
+  TELEGRAM_JSON_REQUIRED,
+  UNSUPPORTED_FILE_TYPE,
+} from "~/utils/messengers/names";
+import {
+  hasChatEnding,
+  sniffFileKind,
+  withRecognizedName,
+  renamedAsZip,
+} from "~/utils/fileKind";
+import { chooseChat } from "~/composables/useChatChooser";
+
+// The importers, JSZip and moment load once a chat is dropped, not with the
+// page. A failed download rejects the parse, which the caller reports.
+const importer = () => import("~/utils/messengers");
+const zipReader = () => import("~/utils/zipChatText");
+
 export interface ChatMessage {
   date: Date;
   author: string;
@@ -9,6 +29,7 @@ export interface ChatMessage {
   attachment?: {
     fileName: string;
   };
+  additionalAttachments?: { fileName: string; label?: string }[];
   /** Position in the export, so grouping can be undone. */
   absolute_id?: number;
 }
@@ -68,7 +89,7 @@ export interface ChatInactivityAnalysis {
 export interface ChatAttachment {
   name: string;
   // The JSZip entry itself, so media is only decompressed once it is rendered.
-  zipEntry?: JSZip.JSZipObject;
+  zipEntry?: { async: (_format: "uint8array") => Promise<Uint8Array> };
   // Set instead of `zipEntry` when a plain list of files was uploaded.
   decompressedData?: Uint8Array;
 }
@@ -78,6 +99,7 @@ export interface SharedChatState {
   attachments: ChatAttachment[];
   sourceName?: string;
   source?: ChatSource;
+  messenger?: Messenger;
   /** The sample chat, which is never saved on the device. */
   sample?: boolean;
 }
@@ -101,7 +123,26 @@ export interface ParsedChat {
   durationMs: number;
   /** Identifies the uploaded file for the court evidence PDF. */
   source?: ChatSource;
+  /** The app the export came from. */
+  messenger?: Messenger;
+  /**
+   * The chat's name, where the export says it (Signal does; a WhatsApp
+   * export is named by its file).
+   */
+  sourceName?: string;
 }
+
+export type Messenger =
+  | "whatsapp"
+  | "signal"
+  | "telegram"
+  | "facebook-messenger"
+  | "instagram"
+  | "line"
+  | "kakaotalk";
+export { TELEGRAM_JSON_REQUIRED, META_JSON_REQUIRED };
+
+export { NO_CHAT_CHOSEN };
 
 export interface ChatSource {
   name: string;
@@ -121,9 +162,9 @@ async function fingerprint(
     return {
       name: file.name,
       size: file.size,
-      sha256: await sha256Hex(
-        new Uint8Array(bytes || (await file.arrayBuffer())),
-      ),
+      sha256: await (
+        await import("~/utils/courtEvidence")
+      ).sha256Hex(new Uint8Array(bytes || (await file.arrayBuffer()))),
     };
   } catch (err) {
     // Losing the fingerprint only costs the court PDF its strongest hash;
@@ -133,69 +174,100 @@ async function fingerprint(
   }
 }
 
-/** Names a file the way WhatsApp names its chat export. */
-const CHAT_FILE = /.*(?:chat|whatsapp).*\.txt$/i;
+/** Hash the original archive incrementally for large Meta exports. */
+async function fingerprintArchive(file: File): Promise<ChatSource> {
+  const source = { name: file.name, size: file.size, sha256: null };
+  try {
+    const { sha256 } = await import("@noble/hashes/sha2.js");
+    const hash = sha256.create();
+    const chunks = file.stream().getReader();
+    try {
+      for (;;) {
+        const { value, done } = await chunks.read();
+        if (done) break;
+        hash.update(value);
+      }
+    } finally {
+      chunks.releaseLock();
+    }
+    return {
+      ...source,
+      sha256: Array.from(hash.digest(), (byte) =>
+        byte.toString(16).padStart(2, "0"),
+      ).join(""),
+    };
+  } catch (error) {
+    console.warn("Could not fingerprint the exported archive:", error);
+    return source;
+  }
+}
 
 /**
- * Turn the text of an export into messages.
- *
- * Everything the rest of the site assumes about a message is applied here, so
- * there is one answer to what a parsed chat looks like no matter which upload
- * surface produced it:
- *
- * - authors are trimmed. WhatsApp exports a contact's name exactly as it is
- *   stored, so one saved as "John Doe " keeps that trailing space into every
- *   quote, label and file name built from it;
- * - system messages are marked, so the encryption notice is not read as the
- *   first thing a participant said;
- * - `absolute_id` records the original order, which transformChatData sorts
- *   back to after grouping.
+ * The shape the importer (utils/messengers) returns. Everything about what a
+ * chat is lives there, in plain JS, so tests/importers runs the same code.
  */
-async function parseChatText(text: string): Promise<ChatMessage[]> {
-  const messages = (await parseString(text, {
-    parseAttachments: true,
-  })) as ChatMessage[];
+interface Imported {
+  messages: ChatMessage[];
+  messenger: Messenger;
+  title?: string;
+}
 
-  markSystemMessages(messages);
+/** The importer's chat as a ParsedChat's fields. */
+const fromImport = (imported: Imported) => ({
+  messages: imported.messages,
+  messenger: imported.messenger,
+  ...(imported.title ? { sourceName: imported.title } : {}),
+});
 
-  return messages.map((message, index) => ({
-    ...message,
-    author:
-      typeof message.author === "string"
-        ? message.author.trim()
-        : message.author,
-    absolute_id: index,
-  }));
+/** Asks which chat to open when an export holds several (Signal's). */
+const importOptions = { chooseChat };
+
+/**
+ * Is this upload Signal's export: its main.jsonl, or the folder zipped up?
+ * Read from the zip's directory alone, so a gigabyte of media costs nothing.
+ */
+export async function isSignalUpload(file: File): Promise<boolean> {
+  if (SIGNAL_FILE.test(file.name) || /\.jsonl$/i.test(file.name)) return true;
+  if (!isZipFile(file)) return false;
+  try {
+    const names = await (await zipReader()).listZipEntryNames(file);
+    return Boolean(names?.some((name) => SIGNAL_FILE.test(name)));
+  } catch {
+    return false;
+  }
+}
+
+/** Wrapped selects conversations on the page before sending them to its worker. */
+export async function isStructuredChatUpload(file: File): Promise<boolean> {
+  if (
+    /\.jsonl?$/i.test(file.name) ||
+    META_HTML.test(file.name) ||
+    TELEGRAM_HTML.test(file.name)
+  )
+    return true;
+  if (!isZipFile(file)) return false;
+  try {
+    const names = await (await zipReader()).listZipEntryNames(file);
+    const { mightBeMetaArchive } = await importer();
+    return Boolean(
+      names &&
+      (mightBeMetaArchive(names) ||
+        names.some(
+          (name) =>
+            SIGNAL_FILE.test(name) ||
+            TELEGRAM_FILE.test(name) ||
+            TELEGRAM_HTML.test(name),
+        )),
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Is this a zip, by either of the two things a browser will tell us? */
 export const isZipFile = (file: File): boolean =>
   /^application\/(?:x-)?zip(?:-compressed)?$/.test(file.type) ||
   file.name.toLowerCase().endsWith(".zip");
-
-/**
- * The chat export inside an archive. `_chat.txt` is what iOS writes; other
- * exports vary, so fall back to the shortest chat-shaped name — a longer one
- * is usually a copy like "WhatsApp Chat with Bob (2).txt".
- */
-async function findChatFileInZip(zip: JSZip): Promise<string> {
-  const direct = zip.file("_chat.txt");
-  if (direct) return direct.async("string");
-
-  const candidates = zip
-    .file(CHAT_FILE)
-    .sort((a, b) => a.name.length - b.name.length);
-  if (candidates.length) return candidates[0].async("string");
-
-  // Some exports name the file after the contact alone. Any .txt beats
-  // failing outright.
-  const anyText = Object.values(zip.files).find(
-    (f) => !f.dir && f.name.toLowerCase().endsWith(".txt"),
-  );
-  if (anyText) return anyText.async("string");
-
-  throw new Error("No WhatsApp chat .txt file found inside this ZIP archive.");
-}
 
 /**
  * Parse a chat export: the raw text, a .txt file, or the .zip WhatsApp
@@ -213,23 +285,71 @@ export async function parseChatFile(
     messages: ChatMessage[],
     attachments: ChatAttachment[] = [],
     source?: ChatSource,
-  ): ParsedChat => ({
+  ) => ({
     messages,
     attachments,
     source,
     durationMs: Math.round(performance.now() - startTime),
   });
 
+  const { importChatText, importMetaArchive, importZip, mightBeMetaArchive } =
+    await importer();
   if (typeof fileOrText === "string") {
-    return done(await parseChatText(fileOrText));
+    const imported = await importChatText(fileOrText, importOptions);
+    return { ...done(imported.messages), ...fromImport(imported) };
   }
 
+  // Android often hands over an export without its name's ending or a type.
+  fileOrText = await withRecognizedName(fileOrText);
   if (!isZipFile(fileOrText)) {
-    return done(
-      await parseChatText(await fileOrText.text()),
-      [],
-      await fingerprint(fileOrText),
-    );
+    if (META_HTML.test(fileOrText.name)) throw new Error(META_JSON_REQUIRED);
+    // A picture, voice note or PDF read as text finds no messages; say what
+    // it is. Only a file without a chat's name ending is looked into.
+    if (
+      !hasChatEnding(fileOrText.name) &&
+      (await sniffFileKind(fileOrText)) === "binary"
+    ) {
+      throw new Error(UNSUPPORTED_FILE_TYPE);
+    }
+    const text = await fileOrText.text();
+    // A zip saved under a text name (".txt"): its first bytes say so, read
+    // from the text already in hand. Opened as the zip it is.
+    if (
+      text.startsWith("PK\u0003\u0004") ||
+      text.startsWith("PK\u0005\u0006")
+    ) {
+      return parseChatFile(renamedAsZip(fileOrText));
+    }
+    const imported = await importChatText(text, {
+      ...importOptions,
+      sourcePath: fileOrText.webkitRelativePath || fileOrText.name,
+    });
+    return {
+      ...done(imported.messages, [], await fingerprint(fileOrText)),
+      ...fromImport(imported),
+    };
+  }
+
+  const { openZipEntries } = await zipReader();
+  const entries = await openZipEntries(fileOrText).catch(() => null);
+  if (entries && mightBeMetaArchive(entries.map(({ name }) => name))) {
+    const imported = await importMetaArchive(entries, importOptions);
+    if (imported) {
+      const attachments: ChatAttachment[] = imported.selectedMedia.map(
+        ({ file, name }) => ({
+          name,
+          zipEntry: { async: file.read },
+        }),
+      );
+      return {
+        ...done(
+          imported.messages,
+          attachments,
+          await fingerprintArchive(fileOrText),
+        ),
+        ...fromImport(imported),
+      };
+    }
   }
 
   const arrayBuffer = await fileOrText.arrayBuffer();
@@ -239,17 +359,30 @@ export async function parseChatFile(
     throw new Error("empty_zip");
   }
 
+  const { default: JSZip } = await import("jszip");
   const zip = await JSZip.loadAsync(arrayBuffer);
-  const messages = await parseChatText(await findChatFileInZip(zip));
-  const attachments: ChatAttachment[] = Object.values(zip.files)
-    .filter((f) => !f.dir && !f.name.toLowerCase().endsWith(".txt"))
-    .map((f) => ({ name: f.name, zipEntry: f }));
-
-  return done(
-    messages,
-    attachments,
-    await fingerprint(fileOrText, arrayBuffer),
+  const imported = await importZip(zip, importOptions);
+  const prefix =
+    imported.messenger === "telegram"
+      ? imported.chatFile.lastIndexOf("/") + 1
+      : 0;
+  const attachments: ChatAttachment[] = imported.media.map(
+    (file: JSZip.JSZipObject) => ({
+      name:
+        imported.selectedMedia?.find(({ file: media }) => media.entry === file)
+          ?.name ?? file.name.slice(prefix),
+      zipEntry: file,
+    }),
   );
+
+  return {
+    ...done(
+      imported.messages,
+      attachments,
+      await fingerprint(fileOrText, arrayBuffer),
+    ),
+    ...fromImport(imported),
+  };
 }
 
 /**
@@ -261,32 +394,38 @@ export async function parseSharedFiles(
   fileList: FileList | File[],
 ): Promise<ParsedChat> {
   const startTime = performance.now();
-  const files = Array.from(fileList);
+  // Android can share the chat file without its ".txt": named by its content,
+  // importFiles finds it among the media. Pictures and named files stay as they are.
+  const files = await Promise.all(
+    Array.from(fileList).map((file) => withRecognizedName(file)),
+  );
 
-  const chatFile =
-    files.find((file) => CHAT_FILE.test(file.name)) ||
-    files.find((file) => file.name.toLowerCase().endsWith(".txt"));
-  if (!chatFile) {
-    throw new Error("no_chat_file");
-  }
+  if (files.length === 1) return parseChatFile(files[0]);
+  const { importFiles } = await importer();
+  const imported = await importFiles(files, importOptions);
+  const chatFile = imported.chatFile as File;
+  const archivePath = chatFile.webkitRelativePath || chatFile.name;
+  const prefix =
+    imported.messenger === "telegram" ? archivePath.lastIndexOf("/") + 1 : 0;
 
-  const messages = await parseChatText(await chatFile.text());
-
-  // Every non-chat file becomes an attachment. These are already decompressed,
-  // which is the only way they differ from the ones inside a zip.
+  // Loose attachments are already decompressed by the browser.
   const attachments: ChatAttachment[] = await Promise.all(
-    files
-      .filter((file) => file !== chatFile)
-      .map(async (file) => ({
-        name: file.name,
-        decompressedData: new Uint8Array(await file.arrayBuffer()),
-      })),
+    (imported.media as File[]).map(async (file) => ({
+      name:
+        imported.selectedMedia?.find(({ file: media }) => media === file)
+          ?.name ?? (file.webkitRelativePath || file.name).slice(prefix),
+      decompressedData: new Uint8Array(await file.arrayBuffer()),
+    })),
   );
 
   return {
-    messages,
+    ...fromImport(imported),
     attachments,
-    source: await fingerprint(chatFile),
+    // A single part's hash cannot verify a conversation assembled from shards.
+    source:
+      "shardCount" in imported && imported.shardCount > 1
+        ? undefined
+        : await fingerprint(chatFile),
     durationMs: Math.round(performance.now() - startTime),
   };
 }

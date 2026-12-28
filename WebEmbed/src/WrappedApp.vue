@@ -16,11 +16,11 @@
 <script lang="ts" setup>
 /**
  * The story page for the app: what pages/wrapped/results.vue does for the
- * visitor's own chat, without share links, the library or SEO. The slide
+ * visitor's own chat, without shared stories, the upload flow or SEO. The slide
  * list below is copied from results.vue; when the web adds or reorders a
  * slide, copy it again (see README.md).
  */
-import { computed, provide, reactive } from "vue";
+import { computed, provide, reactive, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useStatsStore } from "~/stores/wrapped/stats";
 import { STORY_CONTEXT, type StorySlide } from "~/utils/wrapped/story";
@@ -40,15 +40,94 @@ import SoftSide from "~/components/wrapped/Stories/SoftSide.vue";
 import LeftOnRead from "~/components/wrapped/Stories/LeftOnRead.vue";
 import Chemistry from "~/components/wrapped/Stories/Chemistry.vue";
 import Stuff from "~/components/wrapped/Stories/Stuff.vue";
+import AiCard from "~/components/wrapped/Stories/AiCard.vue";
 import Finale from "~/components/wrapped/Stories/Finale.vue";
+import { filledCards } from "~/utils/wrapped/aiCards";
+import { aiSlides, aiSlidesState, makeSlides, openStorySlides, prepareSample } from "~/utils/wrapped/aiSlides";
+import { loadSampleSlides, mixIntoStory, sampleSlides } from "~/utils/wrapped/aiSampleSlides";
+import {
+  readPictureConsent,
+  rememberPictureConsent,
+  startWrappedPicture,
+} from "~/utils/wrapped/picture";
+import { useLibrary } from "~/composables/useLibrary";
+import { appPro } from "./aiState";
+import { memoryNow } from "./shims/library";
 
 const statsStore = useStatsStore();
 const { result, isSample } = storeToRefs(statsStore);
 
+const { t, locale } = useI18n();
+const { $functions } = useNuxtApp();
+const library = useLibrary();
+
+// What results.vue works out for the reader's own story (WEB_VERSION),
+// without shared stories, the upload flow and the picture's A/B test.
+const wrappedAi = true;
+const isSharedStory = computed(() => false);
+const ownStory = computed(() => !!result.value && !isSample.value);
+const aiOffered = ownStory;
+const highlightsNow = () => result.value?.getHighlights ?? null;
+const onDevice = {
+  chat: async () => ((await library.restoreActive())?.messages ?? null) as any,
+  picture: (messages: any, key: string) => library.sharePicture(messages, key),
+  keep: (messages: any, key: string, picture: any) => void library.keepSharePicture(messages, key, picture),
+  slides: (messages: any, key: string) => library.wrappedCards(messages, key),
+  keepSlides: (messages: any, key: string, slides: any) => void library.keepWrappedCards(messages, key, slides),
+};
+
+// The illustrated picture: asked once, on the first slide; on yes it is
+// drawn while they watch.
+const pictureConsent = ref<boolean | null>(null);
+const drawPicture = () => {
+  const highlights = highlightsNow();
+  if (ownStory.value && highlights) void startWrappedPicture($functions, highlights, locale.value, onDevice);
+};
+const picture = {
+  ask: computed(() => ownStory.value && pictureConsent.value === null),
+  answer: (granted: boolean) => {
+    pictureConsent.value = granted;
+    rememberPictureConsent(granted);
+    if (granted) drawPicture();
+  },
+};
+
+// The AI slides, for Pro.
+const ai = {
+  subscribed: computed(() => appPro.value),
+  make: () => {
+    const highlights = highlightsNow();
+    if (!highlights || !appPro.value) return;
+    void makeSlides($functions, highlights, locale.value, { email: "app", subscriptionId: "app" }, onDevice);
+  },
+  prepare: async () => {
+    const highlights = highlightsNow();
+    return !!highlights && !!(await prepareSample(highlights, onDevice.chat));
+  },
+};
+
+watch(
+  result,
+  () => {
+    if (isSample.value) return void loadSampleSlides(locale.value, t);
+    const highlights = highlightsNow();
+    if (!highlights) return;
+    pictureConsent.value = readPictureConsent();
+    void openStorySlides(highlights, onDevice);
+    if (pictureConsent.value) drawPicture();
+  },
+  { immediate: true },
+);
+
 provide(STORY_CONTEXT, {
-  isShared: computed(() => false),
+  isShared: isSharedStory,
   isSample: computed(() => isSample.value),
   guesses: reactive({}),
+  picture,
+  get ai() {
+    return aiOffered.value ? ai : undefined;
+  },
+  me: { name: computed(() => (ownStory.value ? (memoryNow().me ?? null) : null)) },
 });
 
 // ---- copied from pages/wrapped/results.vue (WEB_VERSION) ----
@@ -127,8 +206,28 @@ const slides = computed<StorySlide[]>(() => {
   if (months.some((perMonth) => Object.keys(perMonth).length)) {
     add("Rhythm", Rhythm, { duration: 8000 });
   }
-  add("Finale", Finale);
-  return list;
+  // The AI's cards, once a subscriber had them written on the last slide.
+  // The sample's story has them too, to show what Pro adds.
+  const sample = !!wrappedAi && isSample.value && !isSharedStory.value;
+  const cards = sample
+    ? sampleSlides.value
+    : wrappedAi && isSharedStory.value
+      ? data.aiSlides
+      : aiOffered.value && aiSlidesState.value === "ready"
+        ? aiSlides.value
+        : null;
+  const aiCards = (highlights && cards ? filledCards(cards) : []).map(
+    ({ name, kind, duration }) => ({
+      kind,
+      slide: { name, component: AiCard, props: { kind, sample }, duration },
+    }),
+  );
+  // The sample's come one by one between the free slides, one's own at the
+  // end: they are written while the reader is on the last slide.
+  const story = sample
+    ? mixIntoStory(list, aiCards)
+    : [...list, ...aiCards.map(({ slide }) => slide)];
+  return [...story, { name: "Finale", component: Finale }];
 });
 // ---- end of copy ----
 </script>

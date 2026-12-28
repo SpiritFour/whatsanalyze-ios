@@ -15,21 +15,19 @@ web=$(cd "${1:-$here/../../whatsanalyze}" && pwd)
 tools="pages/tools/message-counter.vue pages/tools/word-counter.vue pages/tools/chat-heatmap.vue \
 pages/tools/inactivity.vue pages/tools/losing-interest.vue pages/tools/always-texting-first.vue"
 
-# AI: the on-device analysis (utils/ai/localModel.ts, the model swapped for
-# Apple's by src/ai.ts), what it reads (digest) and asks (questions,
-# prompts in functions/src/ai/insights.ts), the report it shows, and the
-# coach after a cloud reading (its cloud calls go through the app,
-# src/shims/cloudModel.ts).
-ai="utils/ai/localModel.ts utils/ai/digest.js utils/ai/questions.js utils/ai/sendReading.js \
-utils/ai/localErrors.js utils/ai/llm.worker.ts components/ai/AiReport.vue functions/src/ai/insights.ts \
-components/ai/AiCoach.vue utils/ai/coach.js utils/ai/cloudErrors.js"
+# AI: the site's AI page itself (ai.html), its model swapped for Apple's by
+# src/ai.ts and its Firebase calls handed to the app (src/shims/firebase.ts);
+# "What should I reply?", whose paste box needs no chat; and the premade
+# readings of the sample chat.
+ai="utils/ai/llm.worker.ts pages/tools/ai-chat-analyzer.vue pages/tools/what-to-reply.vue"
 
 # What the app replaces with its own stand-ins (src/shims, vite.config.js):
 # the website's upload box and its landing-page sections, the AI report and
 # the library offer. Not copied, and neither is what only they import.
 export CLOSURE_EXCEPT="components/tools/ToolDropzone.vue \
-components/library/LibraryOffer.vue utils/ai/report.ts \
-utils/ai/cloudModel.ts stores/subscription.ts composables/useLibrary.ts \
+components/library/LibraryOffer.vue components/ai/AiExamples.vue \
+stores/subscription.ts composables/useAiFlow.ts utils/sentry.ts \
+components/landing/ChatHero.vue components/situations/what-to-reply/ReplyExample.vue \
 components/landing/LandingHero.vue components/landing/LandingCards.vue components/landing/LandingSteps.vue \
 components/landing/LandingFaq.vue components/landing/LandingCta.vue components/landing/LandingButton.vue \
 components/landing/LandingQuotes.vue components/landing/LandingDocMock.vue"
@@ -50,7 +48,7 @@ components/highlights/Section.vue components/charts/FunFacts.vue components/Grou
 components/charts/DonughtChart.vue components/charts/BarChart.vue components/charts/RadarChart.vue \
 components/charts/WordCloud.vue components/charts/EmojiCloud.vue components/Share.vue \
 components/ai/AskAiCard.vue components/charts/ResultsLenses.vue \
-assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs \
+assets/reset.css assets/tailwind.css assets/_theme-variables.scss assets/variables.scss tailwind.config.mjs \
 $tools $ai"
 
 rm -rf "$here/web"
@@ -60,5 +58,10 @@ for file in $files scripts/build-twemoji-sprite.mjs components/charts/Results.vu
   mkdir -p "$here/web/$(dirname "$file")"
   cp "$web/$file" "$here/web/$file"
 done
+# The sample chat, with the site's premade readings of it.
+mkdir -p "$here/web/static" && cp -R "$web/static/sample" "$here/web/static/"
+# The PDF's fonts for scripts beyond Latin (Arabic, Chinese, Hindi…).
+cp -R "$web/static/pdf-fonts" "$here/web/static/"
+cp "$web/static/sample/chat.txt" "$here/../App/Resources/sample-chat.txt"
 (cd "$web" && git log -1 --format='%H %cs %s') > "$here/WEB_VERSION"
 echo "Copied $(echo $files | wc -w) files from $(cat "$here/WEB_VERSION")"

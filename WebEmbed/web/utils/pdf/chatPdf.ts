@@ -19,7 +19,9 @@ import {
   filterChatMessages,
   prepareChatMessages,
 } from "~/utils/pdf/chatView";
+import { pageStarts, writtenMessages } from "~/utils/pdf/chatCount";
 import { charactersOf, fontsFor, loadChatFont } from "~/utils/pdf/chatFonts";
+import { loadScriptFonts, localeSamples } from "~/utils/pdf/scriptFonts";
 import {
   analyseChat,
   chatAnalysisCss,
@@ -37,6 +39,7 @@ import {
 } from "~/utils/pdf/chatPages";
 import logo from "~/assets/whatsanalyze-logo-green-PWA.png";
 import type { AttachmentSource } from "~/utils/attachments";
+import type { PrintedNames } from "~/utils/pdf/pdfScriptGap";
 
 /**
  * The WhatsApp-to-PDF export: the chat as it looks on a phone, in the style
@@ -73,7 +76,10 @@ export interface RenderChatViewPdfOptions {
   attachments: AttachmentSource[];
   options: ChatViewOptions;
   title: string;
-  /** Builds the labels once the number of messages printed is known. */
+  /**
+   * Builds the labels once the number of messages printed is known: written
+   * ones, without notices (utils/pdf/chatCount.js).
+   */
   labels: (_printed: number, _total: number) => ChatViewLabels;
   locale: string;
   isSample?: boolean;
@@ -93,6 +99,13 @@ export interface RenderChatViewPdfOptions {
    * Without them the PDF draws its own analysis pages instead.
    */
   analytics?: AnalyticsImage[];
+  /**
+   * Voice message transcripts by file name (utils/transcribe), printed
+   * under each voice message. Only passed with Pro access.
+   */
+  transcripts?: Record<string, string>;
+  /** Names printed differently, for want of letters (pdfPrintedNames). */
+  names?: PrintedNames;
 }
 
 export async function renderChatViewPdf(
@@ -109,6 +122,8 @@ export async function renderChatViewPdf(
     onProgress,
     assets = {},
     analytics = [],
+    transcripts = {},
+    names = {},
   } = input;
   // May fall back to the default font below; never mutates the caller's.
   let options = requested;
@@ -119,7 +134,9 @@ export async function renderChatViewPdf(
   const participants = Object.keys(colors);
   // The content filters first: the sample is the first 100 of what is left.
   const all = filterChatMessages(chat.chatObject, options, participants);
-  const messages = isSample ? all.slice(0, CHAT_SAMPLE_COUNT) : all;
+  const messages = isSample
+    ? all.slice(0, pageStarts(all, participants, CHAT_SAMPLE_COUNT)[1])
+    : all;
   // A font that lacks some of these letters would print gaps: such a chat is
   // printed in the default font, whatever was chosen.
   const fontId = fontsFor(
@@ -134,13 +151,35 @@ export async function renderChatViewPdf(
   if (fontId !== options.font) options = { ...options, font: fontId };
   const font = await loadChatFont(fontId);
 
+  // Everything the document will say, for the fonts its letters need beyond
+  // the default one (Japanese, Hebrew, Arabic, …): the chat, and the
+  // words around it in the reader's language, dates and times included.
+  const documentLabels = labels(
+    writtenMessages(messages, participants).length,
+    writtenMessages(all, participants).length,
+  );
+  const scriptFonts = await loadScriptFonts(
+    [
+      ...messages.map((message: any) => message.message),
+      ...participants,
+      ...Object.values(names),
+      title,
+      options.cover?.title,
+      options.cover?.dedication,
+      ...stringsIn(documentLabels),
+      ...Object.values(transcripts),
+      ...localeSamples(locale),
+    ],
+    locale,
+  );
+
   const builder = await PdfBuilder.create({
     geometry,
     css:
       chatViewCss(options, "pdf") +
       chatPagesCss(options, contentHeightPx(geometry)) +
       chatAnalysisCss(options),
-    fonts: font ? [font] : [],
+    fonts: [...(font ? [font] : []), ...scriptFonts],
     background: {
       value: style.page,
       chapters: { [COVER_CHAPTER]: coverColor(options) },
@@ -162,7 +201,6 @@ export async function renderChatViewPdf(
   });
 
   try {
-    const documentLabels = labels(messages.length, all.length);
     const state: ChatViewState = {
       previousDay: "",
       previousAuthor: "",
@@ -179,7 +217,7 @@ export async function renderChatViewPdf(
           builder.sprite,
           coverFacesHtml(
             participants,
-            { colors, avatars: assets.avatars ?? {} },
+            { colors, avatars: assets.avatars ?? {}, names },
             options,
             builder.sprite,
           ),
@@ -203,6 +241,7 @@ export async function renderChatViewPdf(
               locale,
               options,
               builder.sprite,
+              names,
             ),
       );
     }
@@ -213,7 +252,12 @@ export async function renderChatViewPdf(
         batch,
         attachments,
         participants,
-        { showMedia: options.showMedia },
+        {
+          showMedia: options.showMedia,
+          transcripts,
+          mediaLabels: documentLabels.media,
+          names,
+        },
       );
       const isFirst = start === 0;
       const isLast = start + batch.length >= messages.length;
@@ -229,6 +273,7 @@ export async function renderChatViewPdf(
           colors,
           locale,
           avatars: assets.avatars ?? {},
+          names,
           monthCounts,
         },
         options,
@@ -290,6 +335,16 @@ export async function renderChatViewPdf(
   } finally {
     builder.destroy();
   }
+}
+
+/** Every string in a value: the labels' words. */
+function stringsIn(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  if (value && typeof value === "object") {
+    return Object.values(value).flatMap(stringsIn);
+  }
+  return [];
 }
 
 /** "2021-03" as "March 2021" in the reader's language. */

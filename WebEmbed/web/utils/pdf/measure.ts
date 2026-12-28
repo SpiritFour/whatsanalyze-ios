@@ -1,4 +1,5 @@
 import type { Box, LayoutSurface } from "~/utils/pdf/document";
+import { bidiLevels, hasRtl, stretches } from "~/utils/pdf/bidi";
 
 /**
  * Reads the browser's finished layout back out as a flat list of drawing
@@ -40,6 +41,43 @@ export interface TextItem {
   color: string;
   /** One of the document's registered font families. */
   fontFamily: string;
+  /** All of it runs right to left; left to right otherwise. */
+  rtl?: boolean;
+  /**
+   * The text split by the font each part is drawn in, in visual order, where
+   * it needs more than its own font or right-to-left reordering. Set on the
+   * page before the blocks go to the writer (utils/pdf/scriptFonts.ts).
+   */
+  runs?: TextRun[];
+}
+
+/** Part of a line drawn in one font. */
+export interface TextRun {
+  family: string;
+  text: string;
+  /**
+   * Thai, Devanagari and Arabic: the glyphs HarfBuzz shaped the text into, which the
+   * writer draws in place of `text` (utils/pdf/shaper.ts).
+   */
+  glyphs?: GlyphSpan[];
+  /** The shaped run's advance, em. */
+  advance?: number;
+}
+
+/**
+ * Shaped glyphs drawn together: [x, y, glyphs], em from the run's start on
+ * the baseline (y up). Each glyph is named by the private use character its
+ * font maps it to; a piece's glyphs sit at their own advances.
+ */
+export type GlyphPiece = [number, number, string];
+
+/**
+ * Glyphs that stand for `text` to a reader copying or searching the PDF;
+ * null where each glyph says so itself (it is a letter's own).
+ */
+export interface GlyphSpan {
+  text: string | null;
+  pieces: GlyphPiece[];
 }
 
 export interface ImageItem {
@@ -130,7 +168,19 @@ export function measureBlocks(
     const box = surface.boxOf(element);
     const items: RenderItem[] = [];
     const continuationItems: RenderItem[] = [];
-    collect(surface, element, items, continuationItems, null, false);
+    // Hebrew or Arabic in it: its text is cut where the direction changes.
+    const directions = hasRtl(element.textContent || "")
+      ? new Directions(surface)
+      : null;
+    collect(
+      surface,
+      element,
+      items,
+      continuationItems,
+      null,
+      false,
+      directions,
+    );
 
     const data = element.dataset;
     return {
@@ -155,6 +205,7 @@ function collect(
   continuationItems: RenderItem[],
   parentClip: Clip | null,
   inContinuation: boolean,
+  directions: Directions | null,
 ): void {
   const style = surface.window.getComputedStyle(element);
   if (style.display === "none" || style.visibility === "hidden") return;
@@ -253,7 +304,7 @@ function collect(
   // element, not one per word.
   for (const child of Array.from(element.childNodes)) {
     if (child.nodeType === TEXT_NODE) {
-      collectText(surface, child as Text, style, target, clip);
+      collectText(surface, child as Text, style, target, clip, directions);
     } else if (child.nodeType === ELEMENT_NODE) {
       collect(
         surface,
@@ -262,6 +313,7 @@ function collect(
         continuationItems,
         clip,
         isContinuation,
+        directions,
       );
     }
   }
@@ -337,12 +389,19 @@ function collectBorders(
   }
 }
 
+const PLAIN_ENDS = { first: /\S/, trailing: /\s+$/ };
+const MARKED_ENDS = {
+  first: /[^\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/,
+  trailing: /[\s\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/,
+};
+
 function collectText(
   surface: LayoutSurface,
   node: Text,
   style: CSSStyleDeclaration,
   items: RenderItem[],
   clip: Clip | null,
+  directions: Directions | null,
 ): void {
   const data = node.data;
   if (!/\S/.test(data)) return;
@@ -353,6 +412,7 @@ function collectText(
   const { ascent, descent } = surface.metricsFor(fontSize, bold, fontFamily);
   const color = style.color;
   const transform = style.textTransform;
+  let rtl = false;
 
   const push = (rect: Box, runText: string) => {
     if (!runText) return;
@@ -370,6 +430,7 @@ function collectText(
       bold,
       color,
       fontFamily,
+      ...(rtl ? { rtl } : {}),
     });
   };
 
@@ -379,36 +440,119 @@ function collectText(
   // node is read with one rect for all of it instead of one per word, which
   // was a third of the measuring time. A node over several lines (or one a
   // clip cuts into) still goes word by word, to learn where each line breaks.
-  const first = data.search(/\S/);
-  const last = data.length - (data.match(/\s*$/)?.[0].length ?? 0);
-  range.setStart(node, first);
-  range.setEnd(node, last);
-  const whole = surface.rectsOf(range);
-  if (
-    whole.length === 1 &&
-    insideClip(clip, whole[0].x, whole[0].y, whole[0].width, whole[0].height) &&
-    !/[\n\t]/.test(data.slice(first, last))
-  ) {
-    push(whole[0], data.slice(first, last));
+  const measure = (from: number, to: number) => {
+    const text = data.slice(from, to);
+    // Direction marks count as spaces here: between a mark and the text lies
+    // a space that would be drawn as part of it.
+    const ends = directions ? MARKED_ENDS : PLAIN_ENDS;
+    const first = from + text.search(ends.first);
+    const last = from + text.replace(ends.trailing, "").length;
+    if (first < from || last <= first) return;
+    range.setStart(node, first);
+    range.setEnd(node, last);
+    const whole = surface.rectsOf(range);
+    if (
+      whole.length === 1 &&
+      insideClip(
+        clip,
+        whole[0].x,
+        whole[0].y,
+        whole[0].width,
+        whole[0].height,
+      ) &&
+      !/[\n\t]/.test(data.slice(first, last))
+    ) {
+      push(whole[0], data.slice(first, last));
+      return;
+    }
+
+    for (const match of data.slice(first, last).matchAll(WORD)) {
+      const start = first + match.index;
+      const end = start + match[0].length;
+      range.setStart(node, start);
+      range.setEnd(node, end);
+      const rects = surface.rectsOf(range);
+      if (rects.length === 0) continue;
+      if (rects.length === 1) {
+        push(rects[0], match[0]);
+        continue;
+      }
+      // `overflow-wrap: anywhere` can break a long word (a URL, a hash, a wall
+      // of characters) across lines: re-measure that rare word character by
+      // character, so each fragment is drawn on the line it was put on.
+      splitAcrossLines(surface, node, start, end, push);
+    }
+  };
+
+  // Text with Hebrew or Arabic around it: each stretch that runs one way is
+  // measured on its own, so the browser says where it goes.
+  const levels = directions?.of(node);
+  if (!levels) {
+    measure(0, data.length);
     return;
   }
+  for (const [from, to, level] of stretches(levels, 0, data.length)) {
+    rtl = level % 2 === 1;
+    measure(from, to);
+  }
+}
 
-  WORD.lastIndex = 0;
-  for (let match = WORD.exec(data); match; match = WORD.exec(data)) {
-    const start = match.index;
-    const end = start + match[0].length;
-    range.setStart(node, start);
-    range.setEnd(node, end);
-    const rects = surface.rectsOf(range);
-    if (rects.length === 0) continue;
-    if (rects.length === 1) {
-      push(rects[0], match[0]);
-      continue;
+/**
+ * Which way each character of a text node runs. That depends on the whole
+ * paragraph (a comma belongs to the words on both sides of it, an emoji may
+ * stand between), so it is worked out per paragraph, as the browser does.
+ */
+class Directions {
+  private surface: LayoutSurface;
+  private levels = new Map<Text, Uint8Array | null>();
+
+  constructor(surface: LayoutSurface) {
+    this.surface = surface;
+  }
+
+  of(node: Text): Uint8Array | null {
+    if (!this.levels.has(node)) this.readParagraph(node);
+    return this.levels.get(node) ?? null;
+  }
+
+  private readParagraph(node: Text): void {
+    const styleOf = (element: Element) =>
+      this.surface.window.getComputedStyle(element);
+    let paragraph = node.parentElement as HTMLElement;
+    while (styleOf(paragraph).display === "inline" && paragraph.parentElement) {
+      paragraph = paragraph.parentElement;
     }
-    // `overflow-wrap: anywhere` can break a long word (a URL, a hash, a wall
-    // of characters) across lines: re-measure that rare word character by
-    // character, so each fragment is drawn on the line it was put on.
-    splitAcrossLines(surface, node, start, end, push);
+
+    let text = "";
+    const starts: Array<[Text, number]> = [];
+    const read = (parent: Element, keepsLines: boolean) => {
+      for (const child of Array.from(parent.childNodes)) {
+        if (child.nodeType === TEXT_NODE) {
+          starts.push([child as Text, text.length]);
+          const data = (child as Text).data;
+          // Where white space collapses, a line break is a space.
+          text += keepsLines ? data : data.replace(/\n/g, " ");
+        } else if (child.nodeType === ELEMENT_NODE) {
+          const element = child as Element;
+          const style = styleOf(element);
+          if (element.tagName === "BR") text += "\n";
+          else if (style.display !== "inline" || element.tagName === "IMG") {
+            // A picture (an emoji) or a box: one neutral object.
+            text += "\ufffc";
+          } else read(element, style.whiteSpace.startsWith("pre"));
+        }
+      }
+    };
+    const style = styleOf(paragraph);
+    read(paragraph, style.whiteSpace.startsWith("pre"));
+
+    const levels = bidiLevels(text, style.direction === "rtl");
+    for (const [child, start] of starts) {
+      this.levels.set(
+        child,
+        levels?.subarray(start, start + child.data.length) ?? null,
+      );
+    }
   }
 }
 
@@ -422,15 +566,18 @@ function splitAcrossLines(
   const range = surface.document.createRange();
   let runStart = start;
   let runRect: Box | null = null;
+  // Both edges, from every character: in right-to-left text the first
+  // character is the rightmost one.
+  let runLeft = 0;
   let runRight = 0;
 
   const flush = (to: number) => {
     if (!runRect) return;
     push(
       {
-        x: runRect.x,
+        x: runLeft,
         y: runRect.y,
-        width: runRight - runRect.x,
+        width: runRight - runLeft,
         height: runRect.height,
       },
       node.data.slice(runStart, to),
@@ -446,8 +593,11 @@ function splitAcrossLines(
       flush(index);
       runRect = charRect;
       runStart = index;
+      runLeft = charRect.x;
+      runRight = charRect.x + charRect.width;
     }
-    runRight = charRect.x + charRect.width;
+    runLeft = Math.min(runLeft, charRect.x);
+    runRight = Math.max(runRight, charRect.x + charRect.width);
   }
   flush(end);
 }

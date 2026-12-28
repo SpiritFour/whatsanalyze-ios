@@ -1,3 +1,9 @@
+import { isSystemMessage } from "~/utils/courtEvidence";
+import { initials } from "~/utils/initials";
+import {
+  messageAttachments,
+  withoutAttachmentMarker,
+} from "~/utils/messageAttachments";
 import { contrast, resolveStyle, textOn } from "~/utils/pdf/chatDesign";
 import { allChatFontFaceCss, chatFontFamily } from "~/utils/pdf/chatFonts";
 import { messageToHtml } from "~/utils/pdf/emoji";
@@ -9,12 +15,14 @@ import type { ChatAnalysisLabels } from "~/utils/pdf/chatAnalysis";
 import { getAttachment, getAttachmentBytes } from "~/utils/attachments";
 import {
   formatDuration,
-  isVoiceFile,
+  isVoiceAttachment,
   voiceDuration,
   voiceIcon,
   waveform,
 } from "~/utils/pdf/voiceNote";
 import type { AttachmentSource } from "~/utils/attachments";
+import type { PrintedNames } from "~/utils/pdf/pdfScriptGap";
+import { withoutFancyLetters } from "~/utils/pdf/printedNames";
 
 /**
  * The chat, drawn like the conversation on a phone, as one piece of HTML that
@@ -46,8 +54,15 @@ export interface ChatViewMessage {
   date: Date | string;
   isSystem: boolean;
   media?: { dataUrl: string; format: string } | null;
-  /** A voice message: its length in seconds where the export has the file. */
-  voice?: { duration: number | null; seed: string } | null;
+  /**
+   * A voice message: its length in seconds where the export has the file,
+   * and what was said, where it was transcribed (Pro, utils/transcribe).
+   */
+  voice?: {
+    duration: number | null;
+    seed: string;
+    transcript?: string;
+  } | null;
 }
 
 export interface ChatViewLabels {
@@ -61,6 +76,8 @@ export interface ChatViewLabels {
   outro?: ChatOutroContent | null;
   /** The analysis pages after the cover (utils/pdf/chatAnalysis.ts). */
   analysis?: ChatAnalysisLabels;
+  /** An importer's media placeholders in the reader's language. */
+  media?: Record<string, string>;
 }
 
 export interface ChatViewDocument {
@@ -71,6 +88,8 @@ export interface ChatViewDocument {
   locale: string;
   /** Profile pictures by participant (data URLs), where uploaded (Pro). */
   avatars?: Record<string, string>;
+  /** Names printed differently, for want of letters in the PDF's fonts. */
+  names?: PrintedNames;
   /** Messages per month in the whole document, for the compact book layout
    * (a part rendered alone cannot count the months it does not hold). */
   monthCounts?: Record<string, number>;
@@ -81,7 +100,11 @@ type Context = "screen" | "pdf";
 /** Messages whose text is only the "file attached" line of a shown photo. */
 function isAttachmentLine(text: string, fileName: string): boolean {
   const trimmed = text.trim();
-  return trimmed.includes(fileName) && trimmed.length <= fileName.length + 24;
+  return (
+    !trimmed.includes("\n") &&
+    trimmed.includes(fileName) &&
+    trimmed.length <= fileName.length + 24
+  );
 }
 
 async function toDataUrl(data: Uint8Array, mimeType: string): Promise<string> {
@@ -96,30 +119,52 @@ async function toDataUrl(data: Uint8Array, mimeType: string): Promise<string> {
 
 /**
  * The chat's messages as the view needs them, with photos read from the
- * export. Audio, video and missing files keep their "file attached" line.
+ * export and voice bubbles prepared for both the HTML preview and PDF.
  */
 export async function prepareChatMessages(
   messages: any[],
   attachments: AttachmentSource[],
   participants: string[],
-  { showMedia }: { showMedia: boolean },
+  {
+    showMedia,
+    transcripts = {},
+    mediaLabels = {},
+    names = {},
+  }: {
+    showMedia: boolean;
+    /** Voice message transcripts by file name, where made (Pro). */
+    transcripts?: Record<string, string>;
+    /** Placeholder → its words in the reader's language (chatMediaLabels). */
+    mediaLabels?: Record<string, string>;
+    /** Names printed differently, for the lines that mention them. */
+    names?: PrintedNames;
+  },
 ): Promise<ChatViewMessage[]> {
   const known = new Set(participants);
   const prepared: ChatViewMessage[] = [];
 
-  for (const message of messages) {
-    const isSystem =
-      !message.author ||
-      message.author.toLowerCase() === "system" ||
-      (known.size > 0 && !known.has(message.author));
+  // A photo per preview bubble, without changing the source message count.
+  const viewMessages = messages.flatMap((message) => [
+    message,
+    ...messageAttachments(message)
+      .slice(1)
+      .map((attachment) => ({
+        ...message,
+        attachment,
+        message: attachment.label || `<attached: ${attachment.fileName}>`,
+      })),
+  ]);
+  for (const message of viewMessages) {
+    const isSystem = isSystemMessage(message, known);
     let media: ChatViewMessage["media"] = null;
     let text: string = message.message || "";
+    text = mediaLabels[text] ?? text;
 
     const fileName = message.attachment?.fileName;
     let voice: ChatViewMessage["voice"] = null;
     // A voice message is part of the conversation, photos on or off: drawn
     // as WhatsApp draws it instead of as its file name.
-    if (isVoiceFile(fileName)) {
+    if (isVoiceAttachment(fileName, text)) {
       let bytes: Uint8Array | undefined;
       try {
         bytes = await getAttachmentBytes(fileName, attachments);
@@ -129,8 +174,11 @@ export async function prepareChatMessages(
       voice = {
         duration: await voiceDuration(bytes, fileName),
         seed: fileName,
+        transcript: transcripts[fileName] || undefined,
       };
-      if (isAttachmentLine(text, fileName)) text = "";
+      text = isAttachmentLine(text, fileName)
+        ? ""
+        : withoutAttachmentMarker(text, fileName);
     } else if (showMedia && fileName) {
       try {
         const attachment = await getAttachment(fileName, attachments);
@@ -144,12 +192,20 @@ export async function prepareChatMessages(
             ),
             format: isPng ? "PNG" : "JPEG",
           };
-          if (isAttachmentLine(text, fileName)) text = "";
+          text = isAttachmentLine(text, fileName)
+            ? ""
+            : withoutAttachmentMarker(text, fileName);
         }
       } catch (error) {
         console.error("Could not read an attachment for the chat view", error);
       }
     }
+
+    // As the names over the bubbles: "Anna added Person 3", "@Person 3".
+    for (const [name, printed] of Object.entries(names)) {
+      text = text.replaceAll(name, printed);
+    }
+    text = withoutFancyLetters(text);
 
     prepared.push({
       author: message.author,
@@ -190,15 +246,9 @@ function timeLabel(date: Date | string, locale: string): string {
   }
 }
 
-function initials(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => Array.from(part)[0] || "")
-    .join("");
-  return letters.toUpperCase() || "?";
-}
+/** Two Arabic initials stay two letters, not a joined pair. */
+const circleInitials = (name: string) =>
+  initials(name, /\p{Script=Arabic}/u.test(name) ? "\u200c" : "");
 
 function nameColor(
   style: ChatStyle,
@@ -284,14 +334,7 @@ export function filterChatMessages<
   const { hideSystem, from, to } = options;
   if (!hideSystem && !from && !to) return messages;
   return messages.filter((message) => {
-    if (hideSystem) {
-      const author = message.author;
-      const system =
-        !author ||
-        author.toLowerCase() === "system" ||
-        (known.size > 0 && !known.has(author));
-      if (system) return false;
-    }
+    if (hideSystem && isSystemMessage(message, known)) return false;
     const day = isoDay(message.date);
     if (from && day < from) return false;
     if (to && day > to) return false;
@@ -331,7 +374,7 @@ function avatarsHtml(
  */
 function faceCircles(
   people: string[],
-  faces: Pick<ChatViewDocument, "colors" | "avatars">,
+  faces: Pick<ChatViewDocument, "colors" | "avatars" | "names">,
   style: ChatStyle,
   sprite: Map<string, string>,
   { max, className, more }: { max: number; className: string; more: string },
@@ -350,7 +393,7 @@ function faceCircles(
         : style.name;
     return `<div class="${className}" style="background:${color};color:${textOn(
       color,
-    )}">${emojiText(initials(name), sprite)}</div>`;
+    )}">${emojiText(circleInitials(faces.names?.[name] ?? name), sprite)}</div>`;
   });
   if (rest > 0) circles.push(`<div class="${more}">${words(`+${rest}`)}</div>`);
   return circles;
@@ -365,7 +408,7 @@ const MAX_COVER_FACES = 8;
  */
 export function coverFacesHtml(
   people: string[],
-  faces: Pick<ChatViewDocument, "colors" | "avatars">,
+  faces: Pick<ChatViewDocument, "colors" | "avatars" | "names">,
   options: ChatViewOptions,
   sprite: Map<string, string> = new Map(),
 ): string {
@@ -422,7 +465,13 @@ function voiceHtml(
           ${showTime ? `<span>${words(timeLabel(message.date, doc.locale))}</span>` : ""}
         </div>
       </div>
-    </div>`;
+    </div>${
+      voice.transcript
+        ? `<div class="cv-voice-transcript" dir="auto" style="border-color:${ink}">${wrapWords(
+            messageToHtml(voice.transcript, sprite),
+          )}</div>`
+        : ""
+    }`;
 }
 
 /** The whole chat view: header, day separators, bubbles, preview notice. */
@@ -521,13 +570,13 @@ export function chatViewHtml(
             style,
             doc.colors,
             message.author,
-          )}">${emojiText(message.author, sprite)}</div>`
+          )}">${emojiText(doc.names?.[message.author] ?? message.author, sprite)}</div>`
         : "";
     const media = message.media
       ? `<div class="cv-media"><img src="${message.media.dataUrl}" data-format="${message.media.format}" alt=""></div>`
       : "";
     const text = message.message
-      ? `<div class="cv-text">${wrapWords(
+      ? `<div class="cv-text" dir="auto">${wrapWords(
           messageToHtml(message.message, sprite),
         )}</div>`
       : "";
@@ -593,7 +642,9 @@ export function chatViewCss(
   text-align: left;
   ${
     context === "screen"
-      ? `background: ${s.page}; padding: 16px 14px 20px; border-radius: 14px;`
+      ? `background: ${s.page}; padding: 16px 14px 20px; border-radius: 14px;
+  /* The font mirrors brackets in Hebrew and Arabic once more than browsers. */
+  font-feature-settings: "rtla" 0;`
       : "background: transparent;"
   }
 }
@@ -649,7 +700,8 @@ img.cv-avatar { display: block; }
 .is-out .cv-time { color: ${s.mutedOut ?? s.muted}; }
 
 .cv-name { font-weight: 700; font-size: ${small}px; padding-bottom: 2px; overflow-wrap: anywhere; }
-.cv-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A right-to-left message (dir="auto") sits at the right of its bubble. */
+.cv-text { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-media { padding: 2px 0 4px; }
 .cv-media img { display: block; max-width: 100%; max-height: 360px; border-radius: ${Math.max(
     4,
@@ -675,6 +727,13 @@ img.cv-voice-face { display: block; }
 .cv-voice-meta {
   display: flex; justify-content: space-between;
   font-size: ${tiny}px; padding-top: 3px;
+}
+/* What was said, under the player: a quote line in the bubble's own ink. */
+.cv-voice-transcript {
+  max-width: 100%; box-sizing: border-box;
+  margin: 6px 0 2px 4px; padding: 0 0 0 9px;
+  border-left: 2px solid; text-align: start;
+  white-space: pre-wrap; overflow-wrap: anywhere;
 }
 
 .cv-notice {
