@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import Security
 
 /// Pro bought on whatsanalyze.com, used in the app: "Already Pro on the
 /// web?". Web → app only, with no account:
@@ -28,13 +27,14 @@ final class WebPro {
     }
 
     private(set) var entitlement: Entitlement?
+    private static let keychainService = "com.whatsanalyze.web-pro"
 
     /// Pro from the website, right now.
     var isActive: Bool { (entitlement?.expiresAt ?? .distantPast) > .now }
     var email: String? { entitlement?.email }
 
     init() {
-        entitlement = Keychain.load()
+        entitlement = Keychain.load(Self.keychainService)
     }
 
     /// Step 1. Throws only for a malformed address, too many requests or no
@@ -78,7 +78,7 @@ final class WebPro {
     /// Stops using the website's Pro on this iPhone. Nothing changes on the website.
     func signOut() {
         entitlement = nil
-        Keychain.delete()
+        Keychain.delete(Self.keychainService)
     }
 
     private func keep(_ result: Any) throws {
@@ -90,47 +90,12 @@ final class WebPro {
         }
         let kept = Entitlement(token: token, email: email, expiresAt: expires, refreshedAt: .now)
         entitlement = kept
-        Keychain.save(kept)
+        Keychain.save(kept, Self.keychainService)
     }
 
     nonisolated static func parseDate(_ string: String) -> Date? {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter.date(from: string) ?? ISO8601DateFormatter().date(from: string)
-    }
-
-    /// The token in the keychain: this device only, not in backups to other
-    /// devices, readable after the first unlock (the app may refresh it in
-    /// the background).
-    private enum Keychain {
-        static var query: [String: Any] {
-            [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: "com.whatsanalyze.web-pro",
-                kSecAttrAccount as String: "entitlement",
-            ]
-        }
-
-        static func load() -> Entitlement? {
-            var item: CFTypeRef?
-            var search = query
-            search[kSecReturnData as String] = true
-            guard SecItemCopyMatching(search as CFDictionary, &item) == errSecSuccess,
-                  let data = item as? Data else { return nil }
-            return try? JSONDecoder().decode(Entitlement.self, from: data)
-        }
-
-        static func save(_ entitlement: Entitlement) {
-            guard let data = try? JSONEncoder().encode(entitlement) else { return }
-            delete()
-            var add = query
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(add as CFDictionary, nil)
-        }
-
-        static func delete() {
-            SecItemDelete(query as CFDictionary)
-        }
     }
 }

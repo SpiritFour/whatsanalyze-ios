@@ -57,7 +57,8 @@ final class Store {
     private enum Key {
         static let unlockedChats = "store.unlockedChats"
         static let pendingChat = "store.pendingChatFingerprint"
-        static let wrappedChats = "access.wrappedChats"
+        /// In the keychain, so a reinstall doesn't hand out new free stories.
+        static let wrappedChats = "com.whatsanalyze.wrapped-chats"
         static let isPro = "store.isPro"
     }
 
@@ -66,7 +67,7 @@ final class Store {
         // offers while StoreKit is still being asked (`start`).
         access.isPro = defaults.bool(forKey: Key.isPro)
         access.unlockedChats = Set(defaults.stringArray(forKey: Key.unlockedChats) ?? [])
-        access.wrappedChats = Set(defaults.stringArray(forKey: Key.wrappedChats) ?? [])
+        access.wrappedChats = Keychain.load(Key.wrappedChats) ?? []
     }
 
     func start() async {
@@ -202,6 +203,6 @@ final class Store {
     func markWrapped(chatFingerprint: String?) {
         guard !access.isPro, let chatFingerprint else { return }
         access.wrappedChats.insert(chatFingerprint)
-        defaults.set(Array(access.wrappedChats), forKey: Key.wrappedChats)
+        Keychain.save(access.wrappedChats, Key.wrappedChats)
     }
 }
