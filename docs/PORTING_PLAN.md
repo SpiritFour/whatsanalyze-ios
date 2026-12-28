@@ -5,10 +5,10 @@ Scope: **Analytics** (with the AI questions and "Look closer" lenses), the
 that works on the device** (counters, heatmap, inactivity, losing interest,
 always texting first, court evidence and proof of relationship), the **AI
 reading on the device** (Apple's model), plus a library of saved chats with
-their photos, videos and voice messages, and WhatsApp's share sheet. Share
-links and the Firebase/Stripe backend stay web-only. The cloud AI and the AI
-tools built on it (same fight again, what to reply, the coach) are coming
-(decided 2026-12-03: the app gets every tool the web has).
+their photos, videos and voice messages, and WhatsApp's share sheet. The
+cloud AI and the AI tools built on it (same fight again, what to reply, the
+coach) use the website's Cloud Functions ([cloud-ai.md](cloud-ai.md)). Share
+links stay web-only.
 
 Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
@@ -16,7 +16,7 @@ Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
 | Decision | Why |
 | --- | --- |
-| **Everything on device.** No backend, no account, no upload. | Same promise as the web. StoreKit replaces Stripe/Firebase entirely, so the app needs no server. |
+| **On device by default.** No account; only the cloud AI, when started, sends anonymized excerpts. | Same promise as the web. StoreKit replaces Stripe. |
 | **The web's own code for what users see of a chat.** Analytics, Wrapped and the PDF run in web views (`WebEmbed/`). | They look and count exactly as on whatsanalyze.com, and a web change reaches the app by syncing, not by porting it again. |
 | **Native for the app around it.** Library, share extension, PDF options, paywall in SwiftUI, styled with the web's design tokens (`App/Core/Theme.swift`). | These are the parts where iOS conventions matter and the web has no counterpart (share sheet, StoreKit). |
 | **A small Foundation-only Swift package (`WhatsAnalyzeKit/ChatKit`).** | Parser, fingerprint, library and paywall rules build and test on Linux CI in seconds. `ParityTests` pins the parser against `whatsapp-chat-parser` output. |
@@ -43,7 +43,7 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `pages/tools/{court-evidence,proof-of-relationship}.vue` (`components/tools/CourtPdfSection.vue`) | Tools → the PDF screen's court transcript (`PDFToolView(document: .court)`); `renderCourt` in `pdf.html` | ✅ their own tools, both the court transcript as on the website · A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media · the pages' explaining sections and FAQ (with web prices) not shown |
 | `pages/tools/whatsapp-to-pdf.vue` | Tools → the PDF screen's chat book | ✅ |
 | `pages/tools/ai-chat-analyzer.vue` on the device (`utils/ai/localModel.ts`, `utils/ai/onDevice`, `AiReport.vue`) | `ai.html` in `AIView`, Apple's on-device model (`OnDeviceModel.swift`); Tools → AI chat analysis | ✅ the ask form (`?ask=` as `ask`), the constrained reading, the report; the latest reading kept per chat · needs Apple Intelligence · the slots' JSON schema isn't enforced on Apple's model yet (checked, template fallback) |
-| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | Tools: `ChatTool` in the `.situations` group, with a `Screen` of their own | ⏳ a Firebase function for iOS (App Store Pro instead of Stripe) |
+| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | `ai.html` in `AIView`, `CloudAI.swift`; Tools → Situations | ✅ the website's functions, with App Store Pro or web Pro ([cloud-ai.md](cloud-ai.md)) |
 | `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form, chat book and court transcript) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web; the website's live preview (`ChatPreview.vue`) · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, cover preview |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | `MediaPreviews.swift`, `ChatMedia.swift`, `pdfChat.ts` | ✅ photos (≤1280 px), voice messages, video poster frames with 🎬 and length (not in the website's PDF); read from disk through `wa-embed://app/media/` · not in the court transcript |
@@ -53,7 +53,7 @@ list, the analysis cards); see `WebEmbed/README.md`.
 | `stores/subscription.ts`, Stripe functions | `Store.swift` (StoreKit 2) | ✅ products, entitlements, updates listener, restore |
 | `composables/useOneTimePurchase.ts` (`unlocksChat`) | `Store` + `ChatUnlockToken` | ✅ consumable naming its chat in `appAccountToken`; restored from the purchase history |
 | `stores/wrapped/uploadAccessStore.ts` | `AccessState.wrappedChats` | ✅ 3 free chats in total (the web had 1/day) |
-| `i18n/` (en, de, es, fr, it, pt) | web views: the web's own · native: `Localizable.xcstrings` | ⏳ native screens English only, so other languages mix |
+| `i18n/` (en, de, es, fr, it, pt) | web views: the web's own · native: `Localizable.xcstrings`, `CloudAI.xcstrings` | ✅ all six |
 | `composables/useAnalytics.ts` (GA4) | `Telemetry.swift` (Firebase Analytics, same GA4 property) | ✅ the web views send the site's own events; the app logs its own under the site's names; switch in Settings |
 | Sentry | — | ❌ no crash reporting |
 
@@ -92,13 +92,14 @@ show is decided by the web code (`designForAccess`), as on the website.
 
 1. **PDF parity:** the missing options above (custom colours, wallpaper,
    avatars, cover photo, date range) and the cover preview (`CoverPreview.vue`).
-2. **Localisation:** the native screens in de, es, fr, it, pt (from the web's
-   i18n), so the app has one language.
-3. **Large chats:** measure 100k+ message exports in all three web views.
-4. **Release:** the App Store Connect checklist in the README ("Before the
+2. **Large chats:** measure 100k+ message exports in all three web views.
+3. **Release:** the App Store Connect checklist in the README ("Before the
    first App Store release": privacy label, privacy policy, purchases, review
-   notes, screenshots); keep the free-Wrapped count in the Keychain
-   (UserDefaults resets on reinstall).
+   notes, screenshots).
+4. **Sync WebEmbed** (at web d9230b30, 2026-12-03) once the website's new
+   results page (whatsanalyze#802) has landed: the AI moved into the results
+   and Wrapped got AI slides, so `AiApp.vue`, `AnalyticsApp.vue` and
+   `WrappedApp.vue` need rework, not only a copy.
 
 ## Decisions taken
 - Bundle id: `com.whatsanalyze.app`.

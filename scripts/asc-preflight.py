@@ -115,6 +115,8 @@ def main() -> int:
             continue
         capability_ids = {ref["id"] for ref in match[0].get("relationships", {}).get("bundleIdCapabilities", {}).get("data", [])}
         types = {item["attributes"].get("capabilityType") for item in found.get("included", []) if item["id"] in capability_ids}
+        # Private Cloud Compute shows here once Apple granted it and it is enabled.
+        print(f"Capabilities on {identifier}: {', '.join(sorted(filter(None, types)))}")
         if "APP_GROUPS" not in types:
             problems.append(f"enable App Groups on {identifier} and select group.{bundle_id}")
     if problems:

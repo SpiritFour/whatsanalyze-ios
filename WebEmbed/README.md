@@ -5,6 +5,8 @@ Wrapped story and analysis look exactly like whatsanalyze.com's without porting 
 
 - `web/` — **verbatim copies** of files from the whatsanalyze repo, at the
   commit in `WEB_VERSION`. Never edit them here; change the web repo and sync.
+  (Ahead of it until the next sync: `utils/ai/onDevice/compose.js`, at web
+  800edc810f, which fixes a crash on short chats.)
 - `src/` — the iOS-side entry points: what the web pages do around that code
   (parse the export, labels, access rules), exposed to Swift on `window`.
 - `pdf.html` — the PDF engine, run in a hidden web view

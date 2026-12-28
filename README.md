@@ -95,15 +95,16 @@ id. The build number is the workflow run number.
 Done once in App Store Connect (and on the website), not needed for TestFlight.
 
 **App Privacy** (your app → App Privacy → Data Types). The app sends usage
-analytics through Firebase (`App/Core/Telemetry.swift`); chats never leave the
-device. Declare:
+analytics through Firebase (`App/Core/Telemetry.swift`). Chats stay on the
+device; only the cloud AI, when the user starts it, sends anonymized excerpts.
+Declare these two and the three rows in
+[docs/cloud-ai.md](docs/cloud-ai.md#app-store-privacy-label):
 
 | Data type | Used for | Linked to the user | Used for tracking |
 | --- | --- | --- | --- |
 | Usage Data → Product Interaction | Analytics | No | No |
 | Identifiers → Device ID (Firebase's per-install ID) | Analytics | No | No |
 
-Purchases go through Apple, so no purchase or payment data is declared.
 `FirebaseAnalyticsCore` never reads the advertising ID, so the app shows no
 tracking prompt and needs no `NSUserTrackingUsageDescription`. Firebase ships
 its own privacy manifest.
@@ -111,7 +112,18 @@ its own privacy manifest.
 **Privacy policy URL** (App Information): required. The policy on
 whatsanalyze.com/impressum covers Google Analytics on the website only; add a
 paragraph on the app: Firebase / Google Analytics for usage, no chat content,
-the "Share anonymous usage" switch in Settings to turn it off.
+the "Share anonymous usage" switch in Settings to turn it off; and what the
+cloud AI and the email unlock send (docs/cloud-ai.md).
+
+**Private Cloud Compute** (Apple's larger model, Debug builds only so far):
+Apple has to grant the account the entitlement. The Account Holder sees the
+request's status under developer.apple.com → Identifiers →
+`com.whatsanalyze.app` → Capability Requests. Once granted, enable it in the
+Capabilities tab, then add `com.apple.developer.private-cloud-compute: true`
+to the app's entitlements in `project.yml` and, for the app only (not the
+share extension), in `testflight.yml`. The "Check App Store Connect access"
+step of every TestFlight run lists the enabled capabilities. Not needed for
+the on-device reading, which any app may use.
 
 **In-app purchases** (Monetization), with the ids in `App/Core/Store/Store.swift`
 and the prices of `App/Resources/WhatsAnalyze.storekit`:
