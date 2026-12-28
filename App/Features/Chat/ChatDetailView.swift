@@ -163,7 +163,7 @@ struct ChatDetailView: View {
                 NavigationLink {
                     if let loaded { AIView(loaded: loaded, tool: ChatTool.whatToReply.rawValue) }
                 } label: {
-                    ActionCard(title: ChatTool.whatToReply.title, text: ChatTool.whatToReply.subtitle, systemImage: ChatTool.whatToReply.systemImage, tint: ChatTool.whatToReply.tint)
+                    ActionCard(title: LocalizedStringKey(String(localized: "Help me reply", table: "Hub")), text: ChatTool.whatToReply.subtitle, systemImage: ChatTool.whatToReply.systemImage, tint: ChatTool.whatToReply.tint)
                 }
                 NavigationLink {
                     if let loaded { ToolsView(loaded: loaded) }
@@ -171,6 +171,8 @@ struct ChatDetailView: View {
                     ActionCard(title: "Tools", text: "Counters, heatmap, who texts first", systemImage: "square.grid.2x2", tint: Color(hex: "#38bdf8"))
                 }
             }
+            // All as tall as the tallest: a title can take two lines.
+            .fixedSize(horizontal: false, vertical: true)
             .buttonStyle(.plain)
             .disabled(loaded == nil)
 
@@ -318,7 +320,7 @@ private struct ActionCard: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
             Text(text)
                 .font(.caption2)
@@ -326,7 +328,7 @@ private struct ActionCard: View {
                 .lineLimit(3, reservesSpace: true)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.surfaceWhite, in: .rect(cornerRadius: Theme.radiusLarge))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLarge).strokeBorder(Theme.border))
         .contentShape(.rect(cornerRadius: Theme.radiusLarge))

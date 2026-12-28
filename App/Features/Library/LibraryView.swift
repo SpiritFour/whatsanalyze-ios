@@ -279,6 +279,8 @@ private struct AddChatCard: View {
             RoundedRectangle(cornerRadius: Theme.radiusLarge)
                 .strokeBorder(Theme.ink.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
         )
+        // Inside the list row's own, rounder corners, which would cut it.
+        .padding(8)
         .contentShape(.rect(cornerRadius: Theme.radiusLarge))
     }
 }
