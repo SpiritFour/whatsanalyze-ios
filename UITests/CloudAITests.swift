@@ -27,12 +27,14 @@ final class CloudAITests: XCTestCase {
         try await Self.seedSubscription()
 
         app = XCUIApplication()
-        app.launchArguments += ["-CloudFunctionsBaseURL", Self.functions]
+        app.launchArguments += ["-CloudFunctionsBaseURL", Self.functions, "-SampleIsOwnChat", "YES"]
         app.launch()
         openSampleChat()
 
         // The AI screen: the cloud card first, the on-device one under it.
-        let aiCard = button(startingWith: "AI reading")
+        let who = app.buttons["Emma"]
+        if who.waitForExistence(timeout: 10) { who.tap() }
+        let aiCard = app.buttons["AI analysis"]
         XCTAssertTrue(aiCard.waitForExistence(timeout: 30))
         waitUntil(aiCard.isEnabled, timeout: 60, "the chat to load")
         aiCard.tap()
@@ -134,7 +136,7 @@ final class CloudAITests: XCTestCase {
         sleep(1)
         snapshot("ai-12-tools")
         reply.tap()
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'First the AI reads your chat'")).firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.webViews.buttons["Whole chat"].firstMatch.waitForExistence(timeout: 30))
         sleep(1)
         snapshot("ai-13-what-to-reply")
     }
@@ -197,7 +199,7 @@ final class CloudAITests: XCTestCase {
             app.buttons["Add chat"].tap()
             app.buttons["Add the sample chat"].tap()
         }
-        if !button(startingWith: "AI reading").waitForExistence(timeout: 30) {
+        if !app.buttons["AI analysis"].waitForExistence(timeout: 30) {
             let row = app.cells.firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the sample chat was not added")
             row.tap()

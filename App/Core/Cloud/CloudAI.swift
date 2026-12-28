@@ -26,13 +26,22 @@ final class CloudAI: NSObject, WKScriptMessageHandlerWithReply {
         self.webPro = webPro
     }
 
-    private static let allowed: Set<String> = ["analyzeChatAi", "coachChatAi", "getAiAllowance"]
+    private static let allowed: Set<String> = [
+        "analyzeChatAi", "coachChatAi", "getAiAllowance",
+        // A reading's picture, Wrapped's AI cards, and a picture as a link's preview.
+        "createShareImage", "createWrappedSlides", "publishSharePicture",
+    ]
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
         guard let body = message.body as? [String: Any],
-              let name = body["name"] as? String, Self.allowed.contains(name),
+              let name = body["name"] as? String,
               let data = body["data"] as? [String: Any] else { return (nil, "analysis_failed") }
         do {
+            if name == "storeShare", let id = data["id"] as? String, let encrypted = data["data"] as? String {
+                try await CloudFunctions.storeShare(id: id, encrypted: encrypted)
+                return (true, nil)
+            }
+            guard Self.allowed.contains(name) else { return (nil, "analysis_failed") }
             return (try await call(name, data), nil)
         } catch let failure as CloudFunctions.Failure {
             return (nil, failure.code)
@@ -44,7 +53,7 @@ final class CloudAI: NSObject, WKScriptMessageHandlerWithReply {
     func call(_ name: String, _ request: [String: Any]) async throws -> Any {
         var data = request
         data["client"] = "ios"
-        let timeout: TimeInterval = name == "analyzeChatAi" ? 300 : 120
+        let timeout: TimeInterval = name == "analyzeChatAi" ? 300 : name.hasPrefix("create") ? 180 : 120
         let proof = await Self.proof(webPro: webPro)
         data.merge(proof) { _, new in new }
         do {

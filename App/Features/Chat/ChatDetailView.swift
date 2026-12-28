@@ -1,15 +1,25 @@
 import ChatKit
 import SwiftUI
 
-/// A saved chat: who and how much at the top, what can be made of it
-/// (Wrapped, a PDF, the tools), then its analysis, all in one scroll.
+/// A saved chat, as the website's results page has it: Statistics and AI
+/// analysis as two tabs. Under Statistics, who and how much, what can be made
+/// of the chat (Wrapped, a PDF, a reply, the tools), then its analysis, all
+/// in one scroll.
 struct ChatDetailView: View {
     let id: UUID
+
+    private enum Tab { case statistics, ai }
+    private enum Sheet: String, Identifiable {
+        case whoAreYou, known
+        var id: String { rawValue }
+    }
 
     @Environment(ChatLibrary.self) private var library
     @Environment(Store.self) private var store
     @State private var loaded: ChatLibrary.LoadedChat?
     @State private var failure: String?
+    @State private var tab = Tab.statistics
+    @State private var sheet: Sheet?
     @State private var showingWrapped = false
     /// The AI screen, opened from the analysis or Wrapped with a question.
     @State private var aiQuestion: AIQuestion?
@@ -21,24 +31,53 @@ struct ChatDetailView: View {
             if let failure {
                 ContentUnavailableView("Couldn't open this chat", systemImage: "exclamationmark.bubble", description: Text(failure))
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        if let saved = loaded?.saved ?? library.chat(id: id) {
-                            ChatHeader(chat: saved)
-                        }
-                        actions
+                VStack(spacing: 0) {
+                    Picker(selection: $tab) {
+                        Text("Statistics", tableName: "Hub").tag(Tab.statistics)
+                        Text("AI analysis", tableName: "Hub").tag(Tab.ai)
+                    } label: {
+                        EmptyView()
                     }
+                    .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .padding(.vertical, 8)
+                    .disabled(loaded == nil)
 
-                    if let loaded {
-                        AnalyticsView(loaded: loaded) { ask in
-                            aiQuestion = AIQuestion(ask: ask)
+                    // Statistics stays where it is, scrolled and drawn, behind
+                    // the AI tab.
+                    ZStack {
+                        statistics
+                            .opacity(tab == .statistics ? 1 : 0)
+                            .accessibilityHidden(tab != .statistics)
+                        if tab == .ai, let loaded {
+                            AIView(loaded: loaded, embedded: true)
                         }
-                    } else {
-                        ProgressView()
-                            .frame(maxWidth: .infinity, minHeight: 240)
                     }
+                }
+            }
+        }
+        .toolbar {
+            if let chat = library.chat(id: id), tab == .statistics {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { sheet = .whoAreYou } label: {
+                            Label { Text("Which one is you?", tableName: "Hub") } icon: { Image(systemName: "person.crop.circle") }
+                        }
+                        .disabled(chat.participants.isEmpty)
+                        Button { sheet = .known } label: {
+                            Label { Text("What we know so far", tableName: "Hub") } icon: { Image(systemName: "sparkles") }
+                        }
+                    } label: {
+                        Label { Text("More", tableName: "Hub") } icon: { Image(systemName: "ellipsis") }
+                    }
+                }
+            }
+        }
+        .sheet(item: $sheet) { sheet in
+            if let chat = library.chat(id: id) {
+                switch sheet {
+                case .whoAreYou: WhoAreYouView(chat: chat)
+                case .known: KnownFactsView(chat: chat)
                 }
             }
         }
@@ -69,12 +108,40 @@ struct ChatDetailView: View {
             // loading it again would rebuild what is on screen.
             guard loaded?.saved.id != id else { return }
             do {
-                loaded = try await library.load(id)
+                let chat = try await library.load(id)
+                loaded = chat
+                // Asked once, when the chat is first opened.
+                if library.memory(id) == nil, !chat.isSample, chat.saved.participants.count > 1 {
+                    library.updateMemory(id) { _ in }
+                    sheet = .whoAreYou
+                }
             } catch {
                 failure = error.localizedDescription
             }
         }
         .screen("chat")
+    }
+
+    private var statistics: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let saved = loaded?.saved ?? library.chat(id: id) {
+                    ChatHeader(chat: saved)
+                }
+                actions
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+
+            if let loaded {
+                AnalyticsView(loaded: loaded) { ask in
+                    aiQuestion = AIQuestion(ask: ask)
+                }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 240)
+            }
+        }
     }
 
     private var actions: some View {
@@ -94,9 +161,9 @@ struct ChatDetailView: View {
                     ActionCard(title: "PDF", text: "Chat book or court transcript", systemImage: "doc.richtext", tint: Color(hex: "#34d399"))
                 }
                 NavigationLink {
-                    if let loaded { AIView(loaded: loaded) }
+                    if let loaded { AIView(loaded: loaded, tool: ChatTool.whatToReply.rawValue) }
                 } label: {
-                    ActionCard(title: "AI reading", text: LocalizedStringKey(String(localized: "What the AI sees in your chat", table: "CloudAI")), systemImage: "apple.intelligence", tint: Color(hex: "#a78bfa"))
+                    ActionCard(title: ChatTool.whatToReply.title, text: ChatTool.whatToReply.subtitle, systemImage: ChatTool.whatToReply.systemImage, tint: ChatTool.whatToReply.tint)
                 }
                 NavigationLink {
                     if let loaded { ToolsView(loaded: loaded) }

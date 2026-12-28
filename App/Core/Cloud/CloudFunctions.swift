@@ -39,6 +39,26 @@ enum CloudFunctions {
         #endif
     }
 
+    /// Stores what a share link opens, as the website does: one document only
+    /// the link's holder can decrypt, since its key is in the link alone.
+    /// The database lets anyone create one and nobody list or change them.
+    static func storeShare(id: String, encrypted: String) async throws {
+        #if DEBUG
+        let project = "whatsanalyze-wrapped"
+        #else
+        let project = "whatsanalyze-80665"
+        #endif
+        var url = URL(string: "https://firestore.googleapis.com/v1/projects/\(project)/databases/(default)/documents/data")!
+        url.append(queryItems: [URLQueryItem(name: "documentId", value: id)])
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["fields": ["data": ["stringValue": encrypted]]])
+        guard let (_, response) = try? await URLSession.shared.data(for: request) else { throw Failure(code: "offline") }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(code: "share_failed") }
+    }
+
     private static let offline: Set<URLError.Code> = [
         .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed,
         .cannotFindHost, .cannotConnectToHost, .internationalRoamingOff,

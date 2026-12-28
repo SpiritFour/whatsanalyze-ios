@@ -1,7 +1,6 @@
 import ChatKit
 import SwiftUI
 import UIKit
-import WebKit
 
 /// The analysis of a chat: the web app's own results page (WebEmbed,
 /// `analytics.html`, the cards of `components/charts/Results.vue`), so the
@@ -25,15 +24,14 @@ struct AnalyticsView: View {
             page: "analytics.html",
             object: "WhatsAnalyzeAnalytics",
             request: ["text": loaded.text, "locale": WebEmbed.locale],
-            messages: ["rendered", "share", "height", "ai"],
+            messages: ["rendered", "height", "ai"],
             background: UIColor(hex: "#f5f5f7"),
             scrolls: false,
-            onMessage: { name, body, webView in
+            onMessage: { name, body, _ in
                 switch name {
                 case "rendered": showPage()
                 case "height":
                     if let value = (body as? NSNumber)?.doubleValue, value > 0 { height = value }
-                case "share": Self.share(body, from: webView)
                 case "ai": onAsk((body as? [String: Any])?["ask"] as? String)
                 default: break
                 }
@@ -56,26 +54,5 @@ struct AnalyticsView: View {
 
     private func showPage() {
         withAnimation(.easeOut(duration: 0.2)) { rendered = true }
-    }
-
-    /// A card's image (made by the web's Share.vue) in the share sheet.
-    @MainActor
-    private static func share(_ body: Any, from webView: WKWebView) {
-        guard let body = body as? [String: Any],
-              let base64 = body["data"] as? String,
-              let data = Data(base64Encoded: base64) else { return }
-        let name = (body["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "whatsanalyze.png"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(
-            name.replacingOccurrences(of: "/", with: "-")
-        )
-        guard (try? data.write(to: url, options: .atomic)) != nil else { return }
-        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = webView
-        sheet.popoverPresentationController?.sourceRect = CGRect(
-            x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1
-        )
-        var presenter = webView.window?.rootViewController
-        while let next = presenter?.presentedViewController { presenter = next }
-        presenter?.present(sheet, animated: true)
     }
 }

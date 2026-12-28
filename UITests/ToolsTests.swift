@@ -13,6 +13,10 @@ final class ToolsTests: XCTestCase {
     /// The tools, by their rows' identifiers (`ChatTool`'s raw values), and
     /// what each opens: the site's tool page or one of the app's screens.
     private let tools: [(id: String, screen: String)] = [
+        ("same-fight-again", "AI reading"),
+        ("always-texting-first", "Always texting first?"),
+        ("losing-interest", "Losing interest?"),
+        ("what-to-reply", "What should I reply?"),
         ("ai-chat-analyzer", "AI reading"),
         ("inactivity", "Inactivity report"),
         ("message-counter", "Message counter"),
@@ -21,8 +25,6 @@ final class ToolsTests: XCTestCase {
         ("whatsapp-to-pdf", "PDF"),
         ("court-evidence", "PDF"),
         ("proof-of-relationship", "PDF"),
-        ("always-texting-first", "Always texting first?"),
-        ("losing-interest", "Losing interest?"),
     ]
 
     func testAnalysisAIAndLenses() {
@@ -88,9 +90,36 @@ final class ToolsTests: XCTestCase {
         }
     }
 
-    /// The story's last slide asks the AI about the year: the story closes
-    /// and the AI screen opens.
-    func testWrappedAskAboutTheYear() {
+    /// The sample's AI reading was made in advance: shown without the
+    /// network, in the chat's AI tab.
+    func testSampleReading() {
+        openSampleChat()
+        app.buttons["AI analysis"].tap()
+        let effort = webElement("Who puts more effort into this chat?")
+        XCTAssertTrue(effort.waitForExistence(timeout: 30), "no questions in the AI tab")
+        snapshot("reading-1-questions")
+        scrollTo(effort)
+        effort.tap()
+        let show = webElement("Show the AI reading")
+        XCTAssertTrue(show.waitForExistence(timeout: 15), "no premade reading offered")
+        scrollTo(show)
+        show.tap()
+        let title = app.webViews.staticTexts["What the AI sees in your chat"]
+        XCTAssertTrue(title.waitForExistence(timeout: 60), "no reading")
+        sleep(2)
+        snapshot("reading-2-report")
+        for index in 3...5 {
+            app.webViews.element(boundBy: 0).swipeUp()
+            sleep(1)
+            snapshot("reading-\(index)-report")
+        }
+        // The statistics are still there.
+        app.buttons["Statistics"].tap()
+        XCTAssertFalse(app.staticTexts["Preparing your analysis…"].exists)
+    }
+
+    /// The story to its last slide.
+    func testWrappedToTheEnd() {
         openSampleChat()
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wrapped'")).firstMatch.tap()
         let unwrap = app.buttons["Unwrap it"]
@@ -99,19 +128,28 @@ final class ToolsTests: XCTestCase {
         sleep(3)
 
         // Tap through the slides (the right side goes on) to the finale.
-        let year = webElement("Read our year with AI")
+        let last = webElement("Make your own Wrapped")
         var taps = 0
-        while !year.exists, taps < 40 {
+        while !last.exists, taps < 60 {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
             sleep(1)
             taps += 1
         }
-        XCTAssertTrue(year.waitForExistence(timeout: 10), "no AI button on the last slide")
+        XCTAssertTrue(last.waitForExistence(timeout: 10), "the last slide did not come")
         snapshot("wrapped-1-finale")
-        year.tap()
-        XCTAssertTrue(app.navigationBars["AI reading"].waitForExistence(timeout: 15), "the AI screen did not open")
-        sleep(2)
-        snapshot("wrapped-2-ai")
+    }
+
+    /// A pasted message needs no chat: from the library.
+    func testReplyWithoutAChat() {
+        openSampleChat()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let reply = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'What should I reply?'")).firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 15), "no reply tool in the library")
+        snapshot("library")
+        reply.tap()
+        XCTAssertTrue(webElement("Suggest a reply").waitForExistence(timeout: 30), "no paste box")
+        sleep(1)
+        snapshot("reply-paste")
     }
 
     // MARK: - Helpers

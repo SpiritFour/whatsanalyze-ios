@@ -17,6 +17,15 @@ final class ChatLibrary {
         /// Its kept media (previews, voice messages); empty without.
         let media: [MediaItem]
 
+        /// The built-in sample chat, whose AI readings the website made in advance.
+        var isSample: Bool {
+            #if DEBUG
+            // The UI tests read it as a chat of one's own (CloudAITests).
+            if UserDefaults.standard.bool(forKey: "SampleIsOwnChat") { return false }
+            #endif
+            return text == ChatLibrary.sampleText
+        }
+
         /// The media as the web code gets it: where the files are served
         /// (WebEmbed's scheme, `/media/<id>/`) and what each one is.
         var webMedia: [String: Any] {
@@ -139,9 +148,11 @@ final class ChatLibrary {
         }
     }
 
+    nonisolated static let sampleText = Bundle.main.url(forResource: "sample-chat", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
     func addSample() async {
-        guard let url = Bundle.main.url(forResource: "sample-chat", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+        guard let text = Self.sampleText else { return }
         let store = store
         if let saved = try? await Task.detached(operation: { try store.add(text: text, title: String(localized: "Emma & Leo (sample)")) }).value {
             added([saved], source: "sample")
@@ -195,13 +206,20 @@ final class ChatLibrary {
         return result
     }
 
-    // MARK: AI reading
+    // MARK: What a chat keeps
 
-    /// The chat's latest AI reading, as the web's report JSON.
-    func reading(_ id: UUID) -> String? { store.reading(id) }
+    /// What the chat keeps besides its messages (`ChatMemory`), as the web
+    /// code's JSON.
+    func memory(_ id: UUID) -> String? { store.reading(id) }
 
-    func saveReading(_ json: String, for id: UUID) {
+    func saveMemory(_ json: String, for id: UUID) {
         try? store.saveReading(json, for: id)
+    }
+
+    func updateMemory(_ id: UUID, _ change: (inout ChatMemory) -> Void) {
+        var memory = ChatMemory(json: memory(id))
+        change(&memory)
+        saveMemory(memory.json, for: id)
     }
 
     private func refresh() {

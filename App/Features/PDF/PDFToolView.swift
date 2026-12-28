@@ -19,11 +19,15 @@ struct PDFToolView: View {
     let loaded: ChatLibrary.LoadedChat
 
     @Environment(Store.self) private var store
+    @Environment(ChatLibrary.self) private var library
     @Environment(\.purchase) private var purchase
     @State private var document: Document
     /// The web's starting options for this chat: names on in groups, the
     /// region's usual paper.
     @State private var options: ChatPDFOptions
+    /// The design's pictures, for this PDF only: not kept.
+    @State private var images = PDFImages()
+    @State private var previewsCover = false
     /// US courts and lawyers file on Letter; the rest of the world on A4.
     @State private var courtLetter: Bool
     @State private var pdfURL: URL?
@@ -49,6 +53,17 @@ struct PDFToolView: View {
         _courtLetter = State(initialValue: options.paper == .letter)
     }
 
+    private var pageColor: String {
+        options.style == .custom ? options.colors.page : ChatPDFStyle.style(options.style).page
+    }
+
+    /// Who the reader said they are, unless they picked someone here.
+    private func pickMe() {
+        guard options.me == nil, let me = ChatMemory(json: library.memory(loaded.saved.id)).me,
+              loaded.saved.participants.contains(me) else { return }
+        options.me = me
+    }
+
     private var fingerprint: String? { loaded.saved.fingerprint }
     private var fullAccess: Bool { store.access.allows(.fullPDF(chatFingerprint: fingerprint)) }
     private var proLocked: Bool { options.isPremiumDesign && !fullAccess }
@@ -71,6 +86,7 @@ struct PDFToolView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { actionBar }
+        .onAppear(perform: pickMe)
         .navigationTitle("PDF")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $pdfURL) { url in
@@ -104,13 +120,25 @@ struct PDFToolView: View {
                 request: ["text": loaded.text, "title": loaded.saved.title, "locale": WebEmbed.locale, "media": loaded.webMedia],
                 background: .clear,
                 update: (
-                    key: AnyHashable([AnyHashable(options), AnyHashable(fullAccess)]),
-                    request: ["options": options.webOptions, "fullAccess": fullAccess]
+                    key: AnyHashable([AnyHashable(options), AnyHashable(images), AnyHashable(fullAccess), AnyHashable(previewsCover)]),
+                    request: [
+                        "options": options.webOptions,
+                        "images": images.web,
+                        "fullAccess": fullAccess,
+                        "view": previewsCover ? "cover" : "chat",
+                    ]
                 )
             )
-            .frame(height: 300)
+            .frame(height: previewsCover ? 420 : 300)
             .clipShape(.rect(cornerRadius: Theme.radiusMedium))
             .listRowInsets(EdgeInsets())
+            Picker(selection: $previewsCover) {
+                Text("Pages", tableName: "PDFDesign").tag(false)
+                Text("Cover", tableName: "PDFDesign").tag(true)
+            } label: {
+                Text("Preview")
+            }
+            .pickerStyle(.segmented)
         } header: {
             Text("Preview")
         } footer: {
@@ -122,7 +150,7 @@ struct PDFToolView: View {
         Section("Look") {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
-                    ForEach(ChatPDFStyle.all) { style in
+                    ForEach(ChatPDFStyle.all + [.custom]) { style in
                         Button {
                             options.choose(style.id)
                         } label: {
@@ -135,6 +163,12 @@ struct PDFToolView: View {
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 2)
+            }
+            if options.style == .custom {
+                PDFColorPicker("Background", hex: $options.colors.page)
+                PDFColorPicker("Their messages", hex: $options.colors.bubbleIn)
+                PDFColorPicker("Your messages", hex: $options.colors.bubbleOut)
+                PDFColorPicker("Accent", hex: $options.colors.accent)
             }
             Picker("Text size", selection: $options.textSize) {
                 Text("Small").tag(ChatPDFOptions.TextSize.s)
@@ -158,11 +192,55 @@ struct PDFToolView: View {
                 ProLabel("Font", marksPro: !fullAccess)
             }
             Toggle(isOn: $options.book) { ProLabel("Book layout, a chapter per month", marksPro: !fullAccess) }
-            TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
-            TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
+            if options.book {
+                Toggle(isOn: $options.bookCompact) { Text("Compact", tableName: "PDFDesign") }
+            }
+            Picker(selection: $options.background) {
+                ForEach(ChatPDFOptions.Background.allCases, id: \.self) { Text($0.name).tag($0) }
+            } label: {
+                Text("Background", tableName: "PDFDesign")
+            }
+            if options.background == .photo {
+                PDFPhotoPicker("Choose a photo", image: $images.background)
+                LabeledContent {
+                    Slider(value: $options.backgroundDim, in: 0...0.9)
+                } label: {
+                    Text("Fade the photo", tableName: "PDFDesign")
+                }
+            }
         } header: {
             Text(fullAccess ? LocalizedStringKey("Design") : LocalizedStringKey("Pro design"))
         }
+
+        Section {
+            TextField("Cover title (default: the chat's name)", text: $options.coverTitle)
+            TextField("Dedication, e.g. For our 5th anniversary", text: $options.dedication, axis: .vertical)
+            PDFPhotoPicker("Cover photo", image: $images.cover)
+            PDFColorPicker("Cover colour", hex: Binding(
+                get: { options.coverColor ?? pageColor },
+                set: { options.coverColor = $0 }
+            ))
+            if options.coverColor != nil {
+                Button { options.coverColor = nil } label: { Text("Use the style's colour", tableName: "PDFDesign") }
+            }
+            Toggle(isOn: $options.coverFaces) { Text("Profile circles", tableName: "PDFDesign") }
+        } header: {
+            Text("Cover", tableName: "PDFDesign")
+        }
+        .onChange(of: images.cover) { _, cover in options.coverPhoto = cover != nil }
+
+        Section {
+            DisclosureGroup {
+                ForEach(loaded.saved.participants, id: \.self) { name in
+                    PDFPhotoPicker(verbatim: name, image: $images.avatars[name])
+                }
+            } label: {
+                Text("Profile pictures", tableName: "PDFDesign")
+            }
+        } footer: {
+            Text("Shown in the circles at the top of the chat instead of initials.", tableName: "PDFDesign")
+        }
+        .onChange(of: images.avatars) { _, avatars in options.avatars = Set(avatars.keys) }
 
         Section("Content") {
             Picker("My messages (right side)", selection: $options.me) {
@@ -174,6 +252,13 @@ struct PDFToolView: View {
             Toggle("Times", isOn: $options.showTimes)
             Toggle("Names on every message", isOn: $options.showNames)
             Toggle("Hide WhatsApp notices", isOn: $options.hideSystem)
+            if loaded.saved.media != nil {
+                Toggle(isOn: $options.showMedia) { Text("Show photos", tableName: "PDFDesign") }
+            }
+            if let first = loaded.saved.firstDate, let last = loaded.saved.lastDate, first < last {
+                PDFDayPicker("From", day: $options.from, unset: first, in: first...last)
+                PDFDayPicker("To", day: $options.to, unset: last, in: first...last)
+            }
             Toggle("Analysis pages after the cover", isOn: $options.analysis)
         }
     }
@@ -292,6 +377,7 @@ struct PDFToolView: View {
                     text: loaded.text,
                     title: loaded.saved.title,
                     options: options.webOptions,
+                    images: images.web,
                     media: loaded.webMedia,
                     fullAccess: fullAccess
                 )
@@ -427,6 +513,7 @@ extension ChatPDFStyle {
         case .midnight: String(localized: "Midnight")
         case .pastel: String(localized: "Pastel")
         case .contrast: String(localized: "High contrast")
+        case .custom: String(localized: "Custom", table: "PDFDesign")
         }
     }
 }

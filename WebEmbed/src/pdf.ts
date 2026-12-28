@@ -25,6 +25,7 @@ import type { ChatViewOptions } from "~/utils/pdf/chatStyles";
 import "~/assets/reset.css";
 import "~/assets/tailwind.css";
 import "~/assets/variables.scss";
+import { designAssets, type PdfImages } from "./pdfImages";
 import { createWebI18n, native, useLocale } from "./common";
 import { filtered, filteredExported, pdfChat, pdfLabels, pdfOptions, type WebMedia } from "./pdfChat";
 
@@ -39,6 +40,7 @@ export interface RenderRequest {
   fullAccess: boolean;
   /** The photos, video posters and voice messages the app keeps with it. */
   media?: WebMedia | null;
+  images?: PdfImages;
 }
 
 // In the app's web view the PDF is written on the page: a module worker
@@ -180,6 +182,8 @@ async function renderBlob(request: RenderRequest): Promise<Blob> {
     title: request.title,
     labels: pdfLabels(t, locale, request.title, source, messages, options),
     locale,
+    // `options` holds only what may print, so without full access no pictures.
+    assets: await designAssets(options, request.images),
     isSample: !request.fullAccess,
     onProgress: progress,
   });

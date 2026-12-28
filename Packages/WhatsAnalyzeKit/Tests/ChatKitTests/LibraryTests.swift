@@ -39,6 +39,42 @@ final class Counter: @unchecked Sendable {
         #expect(store.list().isEmpty)
     }
 
+    @Test func aNewerExportUpdatesItsChat() throws {
+        let store = ChatLibraryStore(directory: try tempDirectory())
+        let saved = try store.add(text: text, title: "Mia")
+        try store.saveReading("{}", for: saved.id)
+        let updated = try store.add(text: text + "\n[05/01/2026, 09:00:00] Jonas: back again", title: "Mia")
+        #expect(updated.id == saved.id)
+        // Unlocks and free stories are kept by the fingerprint.
+        #expect(updated.fingerprint == saved.fingerprint)
+        #expect(updated.messageCount == 4)
+        // The newer export again, and the older one, change nothing.
+        #expect(try store.add(text: store.text(updated), title: "Mia").id == saved.id)
+        #expect(try store.add(text: text, title: "Mia").messageCount == 4)
+        #expect(store.list().count == 1)
+        #expect(try store.text(updated).contains("back again"))
+        #expect(store.reading(saved.id) != nil)
+
+        // Other people, or another beginning: another chat.
+        try store.add(text: "[03/01/2026, 14:00:00] Mia: hi\n[06/01/2026, 14:01:00] Lena: hey\n[06/01/2026, 14:02:00] Lena: you\n[06/01/2026, 14:03:00] Mia: yes\n[06/01/2026, 14:04:00] Mia: hm", title: "Lena")
+        #expect(store.list().count == 2)
+    }
+
+    @Test func memoryKeepsWhatItDoesNotKnow() throws {
+        var memory = ChatMemory(json: #"{"readings":[{"id":"r"}],"known":{"facts":[{"id":"a","text":"One","by":"reading"},{"id":"b","text":"Two"}],"seen":["r"]},"coach":{"x":[1]}}"#)
+        #expect(memory.hasReadings && memory.me == nil)
+        memory.me = "Mia"
+        memory.editFact("a", to: " One\nmore ")
+        memory.removeFact("b")
+        let again = ChatMemory(json: memory.json)
+        #expect(again.me == "Mia")
+        #expect(again.facts == [.init(id: "a", text: "One more")])
+        let document = try #require(try JSONSerialization.jsonObject(with: Data(memory.json.utf8)) as? [String: Any])
+        #expect((document["known"] as? [String: Any])?["seen"] as? [String] == ["r"])
+        #expect(document["coach"] != nil)
+        #expect(ChatMemory(json: "not json").facts.isEmpty)
+    }
+
     @Test func rejectsTextWithoutMessages() throws {
         let store = ChatLibraryStore(directory: try tempDirectory())
         #expect(throws: ChatLibraryStore.Failure.noMessages) {

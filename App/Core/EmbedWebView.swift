@@ -26,6 +26,7 @@ struct EmbedWebView: UIViewRepresentable {
     var onFailure: @MainActor () -> Void = {}
     /// Sent to `window.<object>.update(request)` whenever `key` changes.
     var update: (key: AnyHashable, request: [String: Any])?
+    /// Besides `share` (ShareBridge), which every page has.
     /// Messages the page awaits an answer to (`postMessage` returns a promise).
     var replyHandlers: [String: any WKScriptMessageHandlerWithReply] = [:]
 
@@ -34,7 +35,7 @@ struct EmbedWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         guard let root = WebEmbed.bundleRoot else { return WKWebView() }
         let configuration = WebEmbed.configuration(root: root, handler: context.coordinator, messages: ["ready"] + messages)
-        for (name, handler) in replyHandlers {
+        for (name, handler) in replyHandlers.merging([ShareBridge.name: ShareBridge.shared], uniquingKeysWith: { mine, _ in mine }) {
             configuration.userContentController.addScriptMessageHandler(handler, contentWorld: .page, name: name)
         }
         let webView = WKWebView(frame: .zero, configuration: configuration)

@@ -20,7 +20,7 @@ struct LibraryView: View {
                     .toolbarBackground(.hidden, for: .navigationBar)
                     .toolbarColorScheme(.dark, for: .navigationBar)
             } else {
-                ChatList()
+                ChatList(onAdd: { choosingFile = true })
                     .toolbarBackground(Theme.surfaceLight, for: .navigationBar)
             }
         }
@@ -85,6 +85,8 @@ struct LibraryView: View {
 
 /// The saved chats, last opened first, searchable by name and people.
 private struct ChatList: View {
+    var onAdd: () -> Void
+
     @Environment(ChatLibrary.self) private var library
     @State private var renaming: SavedChat?
     @State private var newTitle = ""
@@ -95,6 +97,13 @@ private struct ChatList: View {
 
     var body: some View {
         List {
+            // As the website's "Your chats": back to the last one first.
+            if query.isEmpty, library.chats.count > 1, let last = library.chats.first {
+                Button { library.open(last.id) } label: { ContinueCard(chat: last) }
+                    .buttonStyle(.plain)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
             Section {
                 ForEach(shown) { chat in
                     NavigationLink(value: chat.id) {
@@ -115,6 +124,28 @@ private struct ChatList: View {
                 if query.isEmpty {
                     Label("Chats are stored only on this iPhone.", systemImage: "lock.fill")
                         .foregroundStyle(Theme.inkFaint)
+                }
+            }
+            if query.isEmpty {
+                Section {
+                    Button(action: onAdd) { AddChatCard() }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                // Needs no chat: a message pasted in.
+                Section {
+                    NavigationLink {
+                        AIView(loaded: nil, tool: ChatTool.whatToReply.rawValue)
+                    } label: {
+                        ToolRow(
+                            title: ChatTool.whatToReply.title,
+                            subtitle: LocalizedStringKey(String(localized: "Paste the message and get a reply you can send.", table: "Hub")),
+                            systemImage: ChatTool.whatToReply.systemImage,
+                            tint: ChatTool.whatToReply.tint
+                        )
+                    }
+                    .listRowBackground(Theme.surfaceWhite)
                 }
             }
         }
@@ -182,5 +213,67 @@ private struct ChatRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// The website's dark "Where you left off" card.
+private struct ContinueCard: View {
+    let chat: SavedChat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Where you left off", tableName: "Hub")
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .kerning(0.8)
+                .foregroundStyle(Theme.accentLight)
+            Text(chat.title)
+                .font(.title3.bold())
+                .lineLimit(2)
+            Text(chat.summary)
+                .font(.subheadline)
+                .foregroundStyle(Theme.inkInvertMuted)
+                .lineLimit(2)
+            Text("Continue", tableName: "Hub")
+                .font(.subheadline.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .background(Theme.accent, in: .capsule)
+                .padding(.top, 4)
+        }
+        .foregroundStyle(Theme.inkInvert)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(Theme.surfaceDark, in: .rect(cornerRadius: Theme.radiusLarge))
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
+    }
+}
+
+/// The website's dashed "Add a chat" card.
+private struct AddChatCard: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "plus")
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(Theme.accentDark, in: .circle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Add a chat", tableName: "Hub")
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                Text("Choose exported file")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.inkMuted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.radiusLarge)
+                .strokeBorder(Theme.ink.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+        )
+        .contentShape(.rect(cornerRadius: Theme.radiusLarge))
     }
 }

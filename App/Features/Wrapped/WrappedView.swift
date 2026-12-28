@@ -13,7 +13,9 @@ struct WrappedView: View {
     /// links to the website.
     var onAsk: ((_ ask: String?) -> Void)?
 
+    @Environment(ChatLibrary.self) private var library
     @Environment(Store.self) private var store
+    @Environment(WebPro.self) private var webPro
     @Environment(\.dismiss) private var dismiss
     @State private var unlocked = false
     @State private var showingPaywall = false
@@ -37,21 +39,29 @@ struct WrappedView: View {
                         "text": loaded.text,
                         "title": loaded.saved.title,
                         "locale": WebEmbed.locale,
-                        "isSample": false,
+                        "isSample": loaded.isSample,
+                        "memory": library.memory(loaded.saved.id).map { $0 as Any } ?? NSNull(),
+                        "pro": store.access.isPro,
                     ],
                     // "Unwrap another chat" and the like leave the story.
-                    messages: onAsk == nil ? ["close"] : ["close", "ai"],
+                    messages: ["close", "memory", "unlock"] + (onAsk == nil ? [] : ["ai"]),
                     background: UIColor(hex: "#0d1418"),
                     scrolls: false,
                     onMessage: { name, body, _ in
                         switch name {
                         case "close": dismiss()
+                        case "unlock": showingPaywall = true
+                        case "memory":
+                            if let json = body as? String { library.saveMemory(json, for: loaded.saved.id) }
                         case "ai":
                             onAsk?((body as? [String: Any])?["ask"] as? String)
                             dismiss()
                         default: break
                         }
-                    }
+                    },
+                    update: (key: AnyHashable(store.access.isPro), request: ["pro": store.access.isPro]),
+                    // The AI cards, the picture and the story's link.
+                    replyHandlers: ["cloud": CloudAI(store: store, webPro: webPro)]
                 )
                 .ignoresSafeArea()
             } else if mayWatch {

@@ -231,3 +231,14 @@ const slides = computed<StorySlide[]>(() => {
 });
 // ---- end of copy ----
 </script>
+
+<style>
+/* The site's price in euros beside "With Pro": the app sells at the App
+   Store's price, which its paywall shows. */
+.ai-offer__note:has(> b) {
+  font-size: 0 !important;
+}
+.ai-offer__note > b {
+  font-size: 0.75rem;
+}
+</style>

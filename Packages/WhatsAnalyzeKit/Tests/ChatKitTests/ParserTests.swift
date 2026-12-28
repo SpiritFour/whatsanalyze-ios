@@ -93,6 +93,24 @@ private func components(_ date: Date) -> DateComponents {
         #expect((options.webOptions["cover"] as? [String: Any])?["dedication"] as? String == "For our 5th anniversary")
     }
 
+    @Test func designForTheWebCode() throws {
+        var options = ChatPDFOptions()
+        options.background = .hearts
+        #expect(options.isPremiumDesign)
+        var wallpaper = try #require(options.webOptions["wallpaper"] as? [String: Any])
+        #expect(wallpaper["kind"] as? String == "pattern" && wallpaper["pattern"] as? String == "hearts")
+        options.background = .photo
+        wallpaper = try #require(options.webOptions["wallpaper"] as? [String: Any])
+        #expect(wallpaper["kind"] as? String == "photo")
+        // Free on the website: the days and the photos.
+        options = ChatPDFOptions()
+        options.from = "2026-01-01"
+        options.showMedia = false
+        #expect(!options.isPremiumDesign)
+        options.choose(.custom)
+        #expect(options.isPremiumDesign && options.baseStyle == .iphoneLight)
+    }
+
     @Test func lookNamesAsOnTheWebsite() {
         #expect(ChatPDFStyle.style(.iphoneLight).displayName == "iPhone light")
         #expect(ChatPDFStyle.style(.contrast).displayName == "High contrast")

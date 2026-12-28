@@ -12,10 +12,9 @@ import UIKit
 ///   of a relationship are the same court transcript, as on the website,
 ///   where both pages offer it.
 ///
-/// The website's AI situation tools (same fight again, what to reply) open
-/// the AI screen as their pages open the website's AI page: with the
-/// "communicate better" question, and for what to reply the coach on reply
-/// help. They read with the anonymized cloud AI or on the device.
+/// The website's AI situation tools (New Year's resolutions, same fight
+/// again) open the AI screen with their question picked, as their pages do;
+/// "What should I reply?" is the website's own page.
 enum ChatTool: String, CaseIterable, Identifiable {
     case aiChatAnalyzer = "ai-chat-analyzer"
     case inactivity
@@ -25,16 +24,17 @@ enum ChatTool: String, CaseIterable, Identifiable {
     case chatPDF = "whatsapp-to-pdf"
     case courtEvidence = "court-evidence"
     case proofOfRelationship = "proof-of-relationship"
+    case sameFightAgain = "same-fight-again"
     case alwaysTextingFirst = "always-texting-first"
     case losingInterest = "losing-interest"
-    case sameFightAgain = "same-fight-again"
     case whatToReply = "what-to-reply"
+    case newYearResolutions = "new-year-resolutions"
 
     var id: String { rawValue }
 
     /// The website's groups of tools (`useToolsNav`).
     enum Group: CaseIterable {
-        case analysis, pdf, situations
+        case situations, analysis, pdf
 
         var title: LocalizedStringKey {
             switch self {
@@ -50,7 +50,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case webPage
         case ai
         /// The AI screen as one of the website's AI tools opens it.
-        case aiTool(ask: String)
+        case aiTool(ask: String?)
         case pdf(PDFToolView.Document)
     }
 
@@ -58,15 +58,17 @@ enum ChatTool: String, CaseIterable, Identifiable {
         switch self {
         case .aiChatAnalyzer, .inactivity, .messageCounter, .wordCounter, .chatHeatmap: .analysis
         case .chatPDF, .courtEvidence, .proofOfRelationship: .pdf
-        case .alwaysTextingFirst, .losingInterest, .sameFightAgain, .whatToReply: .situations
+        case .newYearResolutions, .alwaysTextingFirst, .losingInterest, .sameFightAgain, .whatToReply: .situations
         }
     }
 
     var screen: Screen {
         switch self {
         case .aiChatAnalyzer: .ai
-        // As the website's pages link the AI page: ?ask=better (&coach=reply).
-        case .sameFightAgain, .whatToReply: .aiTool(ask: "better")
+        // As the website's pages link the AI page (`?ask=`).
+        case .sameFightAgain: .aiTool(ask: "better")
+        case .newYearResolutions: .aiTool(ask: "newyear")
+        case .whatToReply: .aiTool(ask: nil)
         case .chatPDF: .pdf(.chatBook)
         case .courtEvidence, .proofOfRelationship: .pdf(.court)
         case .inactivity, .messageCounter, .wordCounter, .chatHeatmap, .alwaysTextingFirst, .losingInterest: .webPage
@@ -87,6 +89,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .alwaysTextingFirst: "Always texting first?"
         case .sameFightAgain: LocalizedStringKey(String(localized: "Same fight again?", table: "CloudAI"))
         case .whatToReply: LocalizedStringKey(String(localized: "What should I reply?", table: "CloudAI"))
+        case .newYearResolutions: LocalizedStringKey(String(localized: "New Year's resolutions", table: "Hub"))
         }
     }
 
@@ -104,6 +107,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .alwaysTextingFirst: "Who starts, and how fast each replies"
         case .sameFightAgain: LocalizedStringKey(String(localized: "Why it keeps happening, and what to try", table: "CloudAI"))
         case .whatToReply: LocalizedStringKey(String(localized: "A calmer, clearer reply, in your voice", table: "CloudAI"))
+        case .newYearResolutions: LocalizedStringKey(String(localized: "A list of resolutions for each of you and for you together, from what your chat really shows.", table: "Hub"))
         }
     }
 
@@ -121,6 +125,7 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .alwaysTextingFirst: "arrow.uturn.right"
         case .sameFightAgain: "repeat"
         case .whatToReply: "text.bubble"
+        case .newYearResolutions: "party.popper"
         }
     }
 
@@ -139,7 +144,17 @@ enum ChatTool: String, CaseIterable, Identifiable {
         case .alwaysTextingFirst: Color(hex: "#2dd4bf")
         case .sameFightAgain: Color(hex: "#fb923c")
         case .whatToReply: Color(hex: "#60a5fa")
+        case .newYearResolutions: Color(hex: "#facc15")
         }
+    }
+
+    /// The tools on offer today, in the website's order: the New Year's one
+    /// leads from 20 December to 15 January (`utils/ai/questions.js`).
+    static func offered(on date: Date = .now) -> [ChatTool] {
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        let day = (parts.month ?? 1) * 100 + (parts.day ?? 1)
+        let rest = allCases.filter { $0 != .newYearResolutions }
+        return day >= 1220 || day <= 115 ? [.newYearResolutions] + rest : rest
     }
 }
 
@@ -151,7 +166,7 @@ struct ToolsView: View {
         List {
             ForEach(ChatTool.Group.allCases, id: \.self) { group in
                 Section {
-                    ForEach(ChatTool.allCases.filter { $0.group == group }) { tool in
+                    ForEach(ChatTool.offered().filter { $0.group == group }) { tool in
                         NavigationLink {
                             destination(tool)
                         } label: {
@@ -190,7 +205,7 @@ struct ToolsView: View {
     }
 }
 
-private struct ToolRow: View {
+struct ToolRow: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
     let systemImage: String

@@ -253,6 +253,29 @@ const parts = {
       };
       const light = await bubbles({ style: "iphone-light" });
       const romance = await bubbles({ style: "romance", textSize: "l" });
+      // The Pro design: a pattern behind the chat, a picture for Emma, the cover.
+      const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+      const design = {
+        style: "custom",
+        wallpaper: { kind: "pattern", pattern: "hearts", dim: 0 },
+        avatars: ["Emma"],
+        cover: { title: "Us", dedication: "", color: "#ffe4e6", photo: true, faces: true },
+      };
+      const images = { cover: dot, avatars: { Emma: dot } };
+      const drawn = await view.evaluate(async (r) => {
+        const seen = {};
+        for (const name of ["chat", "cover"]) {
+          await window.WhatsAnalyzePreview.update({ ...r, fullAccess: true, view: name });
+          await new Promise((done) => setTimeout(done, 200));
+          const root = document.querySelector(name === "chat" ? ".chat-preview" : ".cover-preview__page")?.shadowRoot;
+          seen[name] = { images: root?.querySelectorAll("img").length ?? 0, text: root?.textContent ?? "", wallpaper: /url\(/.test(root?.querySelector(".cv-root")?.style.backgroundImage ?? "") };
+        }
+        return seen;
+      }, { options: design, images });
+      if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-cover.png") });
+      const designed = drawn.chat.wallpaper && drawn.chat.images > 0 && drawn.cover.images > 1 && drawn.cover.text.includes("Us");
+      console.log(`preview design: ${designed ? "ok" : JSON.stringify(drawn).slice(0, 300)}`);
+      if (!designed) process.exitCode = 1;
       console.log(`preview: ${light} / ${romance} elements${problems.length ? `, problems: ${problems.join(" | ")}` : ""}`);
       if (light < 100 || romance < 100 || problems.length) process.exitCode = 1;
       if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-preview.png") });

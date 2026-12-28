@@ -8,6 +8,8 @@ public struct ChatPDFStyle: Sendable, Hashable, Identifiable {
         case iphoneLight = "iphone-light", iphoneDark = "iphone-dark"
         case androidLight = "android-light", androidDark = "android-dark"
         case ink, romance, vintage, midnight, pastel, contrast
+        /// The reader's own four colours (`ChatPDFOptions.colors`).
+        case custom
     }
 
     public var id: ID
@@ -46,7 +48,10 @@ public struct ChatPDFStyle: Sendable, Hashable, Identifiable {
         .init(id: .contrast, page: "#ffffff", header: "#000000", headerText: "#ffffff", bubbleIn: "#e5e5e5", bubbleOut: "#000000", text: "#000000", textOut: "#ffffff", muted: "#333333", mutedOut: "#d4d4d4", dayBackground: "#000000", dayText: "#ffffff", systemBackground: "#ffffff", systemText: "#000000", folio: "#333333", radius: 4, dayRadius: 2, colorNames: false, name: "#000000", isPro: true),
     ]
 
-    public static func style(_ id: ID) -> ChatPDFStyle { all.first { $0.id == id }! }
+    /// Stands for the reader's own colours; drawn from the web's starting ones.
+    public static let custom = ChatPDFStyle(id: .custom, page: "#f3e8ff", header: "#f3e8ff", headerText: "#1f2937", bubbleIn: "#ffffff", bubbleOut: "#e9d5ff", text: "#1f2937", muted: "#57606d", dayBackground: "#ffffff", dayText: "#57606d", systemBackground: "#ffffff", systemText: "#57606d", folio: "#57606d", radius: 16, dayRadius: 12, colorNames: true, name: "#7c3aed", isPro: true)
+
+    public static func style(_ id: ID) -> ChatPDFStyle { all.first { $0.id == id } ?? custom }
 
     /// The look's name as the website shows it (`pdfTool.style.*`).
     public var displayName: String {
@@ -61,6 +66,7 @@ public struct ChatPDFStyle: Sendable, Hashable, Identifiable {
         case .midnight: "Midnight"
         case .pastel: "Pastel"
         case .contrast: "High contrast"
+        case .custom: "Custom"
         }
     }
 
@@ -112,8 +118,39 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
     public var hideSystem = false
     /// The analysis pages after the cover.
     public var analysis = true
+    /// With `book`: quiet months continue on the page before.
+    public var bookCompact = false
+    /// Photos, video pictures and voice messages in the pages.
+    public var showMedia = true
     public var coverTitle = ""
     public var dedication = ""
+    /// The cover's background, as hex; nil uses the look's page colour.
+    public var coverColor: String?
+    public var coverFaces = true
+    /// Whether the picture itself is given to the web code (`PDFImages` in the app).
+    public var coverPhoto = false
+    /// The look `.custom`'s colours, as hex (`CustomColors`).
+    public var colors = Colors()
+    public var background = Background.none
+    /// How far a background photo is faded, 0–0.9.
+    public var backgroundDim = 0.55
+    /// Participants with a picture of their own.
+    public var avatars: Set<String> = []
+    /// Only messages from and to these days, "2026-12-28"; empty for no limit.
+    public var from = ""
+    public var to = ""
+
+    public struct Colors: Sendable, Hashable, Codable {
+        public var page = "#f3e8ff"
+        public var bubbleIn = "#ffffff"
+        public var bubbleOut = "#e9d5ff"
+        public var accent = "#7c3aed"
+        public init() {}
+    }
+
+    public enum Background: String, Sendable, CaseIterable, Codable {
+        case none, dots, hearts, stars, grid, waves, confetti, photo
+    }
 
     public init() {}
 
@@ -145,6 +182,9 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
             || book
             || !coverTitle.trimmingCharacters(in: .whitespaces).isEmpty
             || !dedication.trimmingCharacters(in: .whitespaces).isEmpty
+            || coverColor != nil || coverPhoto || !coverFaces
+            || background != .none
+            || !avatars.isEmpty
     }
 
     /// As JSON for the web code; unset values keep the web's defaults.
@@ -158,9 +198,20 @@ public struct ChatPDFOptions: Sendable, Hashable, Codable {
             "font": font.rawValue,
             "paper": paper.rawValue,
             "book": book,
+            "bookCompact": bookCompact,
+            "showMedia": showMedia,
+            "colors": ["page": colors.page, "bubbleIn": colors.bubbleIn, "bubbleOut": colors.bubbleOut, "accent": colors.accent],
+            "wallpaper": [
+                "kind": background == .none ? "none" : background == .photo ? "photo" : "pattern",
+                "pattern": background == .none || background == .photo ? "dots" : background.rawValue,
+                "dim": backgroundDim,
+            ],
+            "avatars": avatars.sorted(),
+            "from": from,
+            "to": to,
             "hideSystem": hideSystem,
             "analysis": analysis,
-            "cover": ["title": coverTitle, "dedication": dedication, "color": NSNull(), "photo": false, "faces": true],
+            "cover": ["title": coverTitle, "dedication": dedication, "color": coverColor.map { $0 as Any } ?? NSNull(), "photo": coverPhoto, "faces": coverFaces],
         ]
         if let me { options["me"] = me }
         return options

@@ -88,7 +88,8 @@ public struct ChatLibraryStore: Sendable {
     }
 
     /// Saves an export's text. The same export added twice is kept once:
-    /// the existing entry is returned and moved to the top.
+    /// the existing entry is returned and moved to the top. A newer export of
+    /// a saved chat updates it, so its readings and unlocks stay with it.
     @discardableResult
     public func add(text: String, title: String, now: Date = .now) throws -> SavedChat {
         try locked {
@@ -99,6 +100,22 @@ public struct ChatLibraryStore: Sendable {
             var chats = list()
             if let fingerprint = chat.fingerprint, let index = chats.firstIndex(where: { $0.fingerprint == fingerprint }) {
                 chats[index].addedAt = now
+                try write(chats)
+                return chats[index]
+            }
+
+            // Starts with the same message and goes at least as far as the
+            // saved one. (An export WhatsApp cut to its newest messages starts
+            // later, and becomes a chat of its own.)
+            if let index = chats.firstIndex(where: { isContinued($0, by: chat) }) {
+                let data = Data(text.utf8)
+                let old = textSize(chats[index].id)
+                try data.write(to: textURL(chats[index].id), options: .atomic)
+                chats[index].addedAt = now
+                chats[index].messageCount = messages.count
+                chats[index].participants = chat.participants
+                chats[index].lastDate = messages.last?.date
+                chats[index].storedBytes = (chats[index].storedBytes ?? old) - old + Int64(data.count)
                 try write(chats)
                 return chats[index]
             }
@@ -122,6 +139,14 @@ public struct ChatLibraryStore: Sendable {
             try write(chats)
             return stored
         }
+    }
+
+    private func isContinued(_ saved: SavedChat, by chat: Chat) -> Bool {
+        let messages = chat.participantMessages
+        guard saved.firstDate == messages.first?.date, let end = saved.lastDate, let last = messages.last, last.date >= end,
+              messages.count >= saved.messageCount, Set(saved.participants).isSubset(of: chat.participants),
+              let before = try? self.chat(saved).participantMessages.first, let first = messages.first else { return false }
+        return before.author == first.author && before.message == first.message
     }
 
     /// Reads an export file (.zip or .txt) and saves it.
