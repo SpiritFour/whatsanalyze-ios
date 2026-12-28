@@ -6,9 +6,8 @@ that works on the device** (counters, heatmap, inactivity, losing interest,
 always texting first, court evidence and proof of relationship), the **AI
 reading on the device** (Apple's model), plus a library of saved chats with
 their photos, videos and voice messages, and WhatsApp's share sheet. The
-cloud AI and the AI tools built on it (same fight again, what to reply, the
-coach) use the website's Cloud Functions ([cloud-ai.md](cloud-ai.md)). Share
-links stay web-only.
+cloud AI and the AI tools built on it use the website's Cloud Functions
+([cloud-ai.md](cloud-ai.md)).
 
 Target: iOS 27+, Xcode 27, Swift 6, SwiftUI, StoreKit 2.
 
@@ -34,22 +33,24 @@ list, the analysis cards); see `WebEmbed/README.md`.
 
 | Web (whatsanalyze repo) | iOS | Status |
 | --- | --- | --- |
-| `components/charts/Results.vue` + cards | `analytics.html` in `AnalyticsView` | ✅ web code · no download popup, share link or chat viewer |
+| `components/charts/Results.vue` + cards, its tabs | `analytics.html` in `AnalyticsView`; Statistics and AI analysis as tabs of `ChatDetailView` | ✅ web code · no download popup (summary picture) or link to the statistics |
 | `components/ai/AskAiCard.vue` (AI chips under the results' title), `components/charts/ResultsLenses.vue` ("Look closer": always texting first, losing interest) | `analytics.html`; their links to the AI page open `AIView` with the question picked (`ai` message, `AIView(loaded:ask:)`) | ✅ web code · a kept reading shows only if it answered that question |
-| `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides · no share links (need the backend) · the last slide's AI button opens `AIView` asking about the year |
+| `pages/wrapped/results.vue`, `components/wrapped/*`, `utils/wrapped/parsing` | `wrapped.html` in `WrappedView` | ✅ web code, all slides, the AI cards (Pro), the drawn picture and share links (`CloudFunctions.storeShare`) · opens no links: they open on the website |
 | `utils/pdf/*` (`renderChatViewPdf`) | `pdf.html` in a hidden web view (`WebEmbed.swift`) | ✅ web code · no outro page selling the PDF |
 | `pages/tools/index.vue`, `composables/useSiteNav.ts` (the tools hub) | `ToolsView` | ✅ every tool, in the website's groups (analysis, PDF, situations) and order, with its colours |
 | `pages/tools/{message-counter,word-counter,chat-heatmap,inactivity,losing-interest,always-texting-first}.vue` | `tools.html` in `ToolsView` | ✅ the pages verbatim, results only (hero, examples, FAQ, AI offers hidden) |
 | `pages/tools/{court-evidence,proof-of-relationship}.vue` (`components/tools/CourtPdfSection.vue`) | Tools → the PDF screen's court transcript (`PDFToolView(document: .court)`); `renderCourt` in `pdf.html` | ✅ their own tools, both the court transcript as on the website · A4/Letter, preview free, whole transcript with Pro or the chat's unlock · fingerprints `_chat.txt`, no media · the pages' explaining sections and FAQ (with web prices) not shown |
 | `pages/tools/whatsapp-to-pdf.vue` | Tools → the PDF screen's chat book | ✅ |
-| `pages/tools/ai-chat-analyzer.vue` on the device (`utils/ai/localModel.ts`, `utils/ai/onDevice`, `AiReport.vue`) | `ai.html` in `AIView`, Apple's on-device model (`OnDeviceModel.swift`); Tools → AI chat analysis | ✅ the ask form (`?ask=` as `ask`), the constrained reading, the report; the latest reading kept per chat · needs Apple Intelligence · the slots' JSON schema isn't enforced on Apple's model yet (checked, template fallback) |
-| Cloud AI, `same-fight-again`, `what-to-reply`, the coach | `ai.html` in `AIView`, `CloudAI.swift`; Tools → Situations | ✅ the website's functions, with App Store Pro or web Pro ([cloud-ai.md](cloud-ai.md)) |
-| `components/tools/ChatPdfTool.vue` | `PDFToolView.swift` (native form, chat book and court transcript) | ✅ looks, text size, paper, font, book, cover title, dedication, me, times, names, notices, analysis pages; starting options as on the web; the website's live preview (`ChatPreview.vue`) · ⏳ custom colours, wallpaper, avatars, cover photo/colour/faces, date range, compact book, cover preview |
+| `pages/tools/ai-chat-analyzer.vue` (cloud and on the device) | `ai.html` in `AIView`: the page itself; Apple's on-device model (`OnDeviceModel.swift`) | ✅ web code: questions, report with charts, coach, share picture and link, earlier readings, the sample's premade readings |
+| `same-fight-again`, `new-year-resolutions` (in season), `what-to-reply` | Tools → Situations; `what-to-reply` is the page itself, also without a chat from the library | ✅ the website's functions, with App Store Pro or web Pro ([cloud-ai.md](cloud-ai.md)) |
+| `components/tools/ChatPdfTool.vue`, `ChatPdfDesign.vue`, `CoverPreview.vue` | `PDFToolView.swift`, `PDFDesignControls.swift` (native form, chat book and court transcript) | ✅ every option, with the website's live previews of the pages and the cover · the design's pictures are not kept for the next PDF |
 | `components/pdf/AnalyticsCapture.vue` (cards as pictures in the PDF) | `pdf.html` (`src/pdf.ts`) | ✅ the web's component draws the cards; pictured one card at a time (iOS canvas size limit) |
 | `utils/attachments.ts` (photos, voice notes in the PDF) | `MediaPreviews.swift`, `ChatMedia.swift`, `pdfChat.ts` | ✅ photos (≤1280 px), voice messages, video poster frames with 🎬 and length (not in the website's PDF); read from disk through `wa-embed://app/media/` · not in the court transcript |
 | `whatsapp-chat-parser` 4.0.2 `parseString` | `ChatKit/Parsing/WhatsAppParser.swift` | ✅ for the library (names, counts, dates); the web code parses again itself |
+| `utils/messengers/*` (Telegram, Signal, Instagram, Messenger, LINE, KakaoTalk) | `importChat.ts` in `pdf.html`, `ChatLibrary.importOther` | ✅ from the file picker, kept as a WhatsApp-style text without media · some texts still say WhatsApp · no export guides for them |
+| `pages/tools/voice-message-transcription.vue` | `VoiceView`, `VoiceTranscriber.swift` (Apple's on-device speech recognition) | ✅ Pro, printed in the PDF · one language per run, no detection |
 | `utils/chatFingerprint.ts` | `Chat.fingerprint` | ✅ (djb2, same seed) |
-| Library (`components/library/*`) | `ChatLibraryStore`, `LibraryView` | ✅ on device, in the App Group container |
+| Library and hub (`components/library/*`, `pages/chats.vue`) | `ChatLibraryStore`, `LibraryView`, `ChatMemoryViews.swift` | ✅ where you left off, who you are, what the readings found, a newer export updates its chat · no "Everything so far" list, no backup file |
 | `stores/subscription.ts`, Stripe functions | `Store.swift` (StoreKit 2) | ✅ products, entitlements, updates listener, restore |
 | `composables/useOneTimePurchase.ts` (`unlocksChat`) | `Store` + `ChatUnlockToken` | ✅ consumable naming its chat in `appAccountToken`; restored from the purchase history |
 | `stores/wrapped/uploadAccessStore.ts` | `AccessState.wrappedChats` | ✅ 3 free chats in total (the web had 1/day) |
@@ -90,16 +91,14 @@ show is decided by the web code (`designForAccess`), as on the website.
 
 ## Next
 
-1. **PDF parity:** the missing options above (custom colours, wallpaper,
-   avatars, cover photo, date range) and the cover preview (`CoverPreview.vue`).
-2. **Large chats:** measure 100k+ message exports in all three web views.
+1. **Large chats:** measure 100k+ message exports in all web views.
+2. **On a real iPhone:** speech recognition, Apple's on-device model, a
+   purchase and a cloud reading with it: the simulator has none of them.
 3. **Release:** the App Store Connect checklist in the README ("Before the
-   first App Store release": privacy label, privacy policy, purchases, review
-   notes, screenshots).
-4. **Sync WebEmbed** (at web d9230b30, 2026-12-03) once the website's new
-   results page (whatsanalyze#802) has landed: the AI moved into the results
-   and Wrapped got AI slides, so `AiApp.vue`, `AnalyticsApp.vue` and
-   `WrappedApp.vue` need rework, not only a copy.
+   first App Store release").
+4. **From the website, not in the app yet:** the summary picture of the
+   statistics, the hub's "Everything so far", backups, the Ultra plan, and
+   Japanese, Korean, Chinese, Hindi and Hebrew.
 
 ## Decisions taken
 - Bundle id: `com.whatsanalyze.app`.

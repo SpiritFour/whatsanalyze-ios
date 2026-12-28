@@ -25,7 +25,16 @@ Only when the reader taps the cloud button, and only this:
   first and last date;
 - the reader's question and what they add about the chat, anonymized the
   same way; for the coach, their messages to it;
+- short findings from earlier readings of the chat, anonymized the same way
+  (the chat's menu → "What we know so far" shows and removes them);
 - the app's language, `client: "ios"`, and the Pro proof (below).
+
+Also only on the reader's tap: a reading's or Wrapped's drawn picture
+(`createShareImage`: roles in placeholders, for Wrapped anonymized excerpts,
+drawn by OpenAI), Wrapped's AI cards (`createWrappedSlides`), and share links
+(`storeShare`: the reading or story encrypted, its key only in the link; a
+Pro picture as the link's preview is public for 30 days,
+`publishSharePicture`).
 
 The page shows exactly that JSON under "See exactly what the cloud AI would
 receive" before anything is sent. It goes to the website's Cloud Functions
