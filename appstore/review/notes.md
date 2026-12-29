@@ -1,7 +1,7 @@
 # App Review information
 
 Paste the block into App Store Connect → version 1.0 → App Review Information
-→ Notes, and attach `WhatsApp Chat with Leo.txt` (a made-up chat; zip it if Apple refuses a .txt).
+→ Notes, and attach `chat-with-leo.zip` (a made-up chat; Apple refuses a bare .txt).
 
 - **Sign-in required:** no
 - **Contact:** first name, last name, phone, email of the person who answers
@@ -12,7 +12,7 @@ WhatsAnalyze reads a chat the user exported from WhatsApp with WhatsApp's own "E
 
 TRY IT WITHOUT WHATSAPP
 1. Open the app and tap "Try it with a sample chat". Statistics, Wrapped, PDF, Tools and a prepared AI analysis all work on it, without an account.
-2. For the live AI: save the attached file "WhatsApp Chat with Leo.txt" (invented people) to Files. In the app tap + > "Choose exported file" and pick it.
+2. For the live AI: save the attached chat-with-leo.zip (invented people) to Files. In the app tap + > "Choose exported file" and pick the zip.
 
 WITH A REAL CHAT
 WhatsApp > open a chat > tap its name > Export chat > WhatsAnalyze in the share sheet.
