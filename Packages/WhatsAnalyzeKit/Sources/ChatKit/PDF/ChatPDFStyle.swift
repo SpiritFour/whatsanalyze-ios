@@ -53,13 +53,13 @@ public struct ChatPDFStyle: Sendable, Hashable, Identifiable {
 
     public static func style(_ id: ID) -> ChatPDFStyle { all.first { $0.id == id } ?? custom }
 
-    /// The look's name as the website shows it (`pdfTool.style.*`).
+    /// The look's name in English; see `localizedName` in the app.
     public var displayName: String {
         switch id {
         case .iphoneLight: "iPhone light"
         case .iphoneDark: "iPhone dark"
-        case .androidLight: "Android light"
-        case .androidDark: "Android dark"
+        case .androidLight: "Classic light"
+        case .androidDark: "Classic dark"
         case .ink: "Ink saver"
         case .romance: "Romance"
         case .vintage: "Vintage"

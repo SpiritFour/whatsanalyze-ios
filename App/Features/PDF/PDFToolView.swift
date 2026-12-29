@@ -501,13 +501,13 @@ private struct PDFKitView: UIViewRepresentable {
 
 extension ChatPDFStyle {
     /// The look's name in the app's language, as the website shows it
-    /// (`pdfTool.style.*`); `displayName` stays the English one.
+    /// (`pdfTool.style.*`), but no "Android": App Review 2.3.10; `displayName` stays the English one.
     var localizedName: String {
         switch id {
         case .iphoneLight: String(localized: "iPhone light")
         case .iphoneDark: String(localized: "iPhone dark")
-        case .androidLight: String(localized: "Android light")
-        case .androidDark: String(localized: "Android dark")
+        case .androidLight: String(localized: "Classic light")
+        case .androidDark: String(localized: "Classic dark")
         case .ink: String(localized: "Ink saver")
         case .romance: String(localized: "Romance")
         case .vintage: String(localized: "Vintage")
