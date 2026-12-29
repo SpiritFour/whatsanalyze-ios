@@ -1,6 +1,7 @@
 import Evaluations
 import Foundation
 import OnDeviceReading
+import OnDeviceRuntime
 import Testing
 
 /// The comparison: every selected model on the same 60 synthetic excerpts

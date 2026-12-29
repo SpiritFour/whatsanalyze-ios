@@ -70,17 +70,24 @@ public struct ChatLibraryStore: Sendable {
     }
     private func textURL(_ id: UUID) -> URL { chatsURL.appendingPathComponent("\(id.uuidString).txt") }
 
-    /// Most recently opened or added first.
+    /// Most recently opened or added first; empty when the index can't be read.
     public func list() -> [SavedChat] {
-        guard let data = try? Data(contentsOf: indexURL),
-              let chats = try? Self.decoder.decode([SavedChat].self, from: data) else { return [] }
-        return chats.sorted { $0.recentAt > $1.recentAt }
+        (try? stored()) ?? []
+    }
+
+    /// The same, for whatever writes the index back: throws when there is one
+    /// but it can't be read. Taken for empty, the next write would replace
+    /// every saved chat's entry with the new one alone.
+    private func stored() throws -> [SavedChat] {
+        guard FileManager.default.fileExists(atPath: indexURL.path) else { return [] }
+        return try Self.decoder.decode([SavedChat].self, from: Data(contentsOf: indexURL))
+            .sorted { $0.recentAt > $1.recentAt }
     }
 
     /// Notes that a chat was opened, for the library's order.
     public func markOpened(_ id: UUID, now: Date = .now) throws {
         try locked {
-            var chats = list()
+            var chats = try stored()
             guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
             chats[index].openedAt = now
             try write(chats)
@@ -97,7 +104,7 @@ public struct ChatLibraryStore: Sendable {
             let messages = chat.participantMessages
             guard !messages.isEmpty else { throw Failure.noMessages }
 
-            var chats = list()
+            var chats = try stored()
             if let fingerprint = chat.fingerprint, let index = chats.firstIndex(where: { $0.fingerprint == fingerprint }) {
                 chats[index].addedAt = now
                 try write(chats)
@@ -166,7 +173,7 @@ public struct ChatLibraryStore: Sendable {
 
     public func rename(_ id: UUID, to title: String) throws {
         try locked {
-            var chats = list()
+            var chats = try stored()
             guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
             chats[index].title = title
             try write(chats)
@@ -175,7 +182,7 @@ public struct ChatLibraryStore: Sendable {
 
     public func delete(_ id: UUID) throws {
         try locked {
-            try write(list().filter { $0.id != id })
+            try write(stored().filter { $0.id != id })
             try? FileManager.default.removeItem(at: textURL(id))
             try? FileManager.default.removeItem(at: mediaFolder(id))
             try? FileManager.default.removeItem(at: readingURL(id))
@@ -218,7 +225,7 @@ public struct ChatLibraryStore: Sendable {
         try Self.encoder.encode(items).write(to: staging.appendingPathComponent("manifest.json"), options: .atomic)
 
         return try locked {
-            var chats = list()
+            var chats = try stored()
             // Deleted meanwhile: nothing to keep it for.
             guard let index = chats.firstIndex(where: { $0.id == saved.id }) else { return saved }
             let folder = mediaFolder(saved.id)
@@ -240,7 +247,7 @@ public struct ChatLibraryStore: Sendable {
     /// Fills in the size of chats saved before sizes were kept.
     public func backfillSizes() throws {
         try locked {
-            var chats = list()
+            var chats = try stored()
             var changed = false
             for index in chats.indices where chats[index].storedBytes == nil {
                 chats[index].storedBytes = textSize(chats[index].id) + MediaFiles.size(of: mediaFolder(chats[index].id))
@@ -257,8 +264,9 @@ public struct ChatLibraryStore: Sendable {
 
     /// Moves everything the share extension left in the inbox into the
     /// library, media too. Files that are not chats are dropped, not retried
-    /// forever. `progress(done, total)` counts the media of the export at
-    /// hand.
+    /// forever; one that couldn't be saved (no room left, say) stays in the
+    /// inbox for the next time. `progress(done, total)` counts the media of
+    /// the export at hand.
     public func importInbox(
         _ inbox: ChatInbox,
         previewer: MediaPreviewer = PlainMediaPreviewer(),
@@ -267,11 +275,16 @@ public struct ChatLibraryStore: Sendable {
     ) async -> [SavedChat] {
         var added: [SavedChat] = []
         for item in inbox.pending() {
-            if var saved = try? add(fileAt: item.file, now: now) {
+            do {
+                var saved = try add(fileAt: item.file, now: now)
                 if let withMedia = try? await addMedia(from: item.file, to: saved, previewer: previewer, progress: progress) {
                     saved = withMedia
                 }
                 added.append(saved)
+            } catch where !(error is Failure || error is ChatArchive.Failure) {
+                continue
+            } catch {
+                // Not a chat.
             }
             inbox.remove(item)
         }

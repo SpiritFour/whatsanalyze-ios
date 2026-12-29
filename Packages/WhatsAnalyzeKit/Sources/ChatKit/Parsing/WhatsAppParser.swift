@@ -57,7 +57,23 @@ public enum WhatsAppParser {
     public static func parse(_ text: String, options: Options = Options()) -> [ChatMessage] {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r" || $0 == "\r\n" })
             .map(String.init)
-        return parseMessages(groupLines(lines), options: options)
+        let grouped = groupLines(lines)
+        let messages = parseMessages(grouped, options: options)
+
+        // Messages pasted from another chat are no messages of this one.
+        let styles = grouped.compactMap { headerStyle(lines[$0.start]) }
+        guard styles.count == messages.count else { return messages }
+        let pasted = findPasted(messages, styles: styles)
+        guard !pasted.isEmpty else { return messages }
+        // Parsed again rather than joined here: the pasted dates also took part
+        // in working out whether the export writes the day or the month first.
+        var marked = lines
+        for index in pasted { marked[grouped[index].start] = pastedMark + marked[grouped[index].start] }
+        return parseMessages(groupLines(marked), options: options).map { message in
+            var message = message
+            message.message = message.message.replacingOccurrences(of: pastedMark, with: "")
+            return message
+        }
     }
 
     // MARK: Steps
@@ -65,6 +81,8 @@ public enum WhatsAppParser {
     private struct RawLine {
         var system: Bool
         var text: String
+        /// The line of the file it starts on.
+        var start: Int
     }
 
     private struct RawMessage {
@@ -78,11 +96,11 @@ public enum WhatsAppParser {
     /// Lines that do not start with a date belong to the message above them.
     private static func groupLines(_ lines: [String]) -> [RawLine] {
         var result: [RawLine] = []
-        for line in lines {
+        for (start, line) in lines.enumerated() {
             if matches(userLine, line) {
-                result.append(RawLine(system: false, text: line))
+                result.append(RawLine(system: false, text: line, start: start))
             } else if matches(systemLine, line) {
-                result.append(RawLine(system: true, text: line))
+                result.append(RawLine(system: true, text: line, start: start))
             } else if !result.isEmpty {
                 result[result.count - 1].text += "\n" + line
             }
@@ -170,6 +188,93 @@ public enum WhatsAppParser {
 
     static func normalizeAMPM(_ value: String) -> String {
         value.filter { "apmAPM".contains($0) }.uppercased()
+    }
+
+    // MARK: Pasted messages
+
+    // Port of the web's utils/messengers/whatsapp.js, which says why: several
+    // messages copied from one chat and pasted into another start lines of
+    // their own in the export, and their authors became members of the chat.
+
+    /// A line that starts a message, with the parts that tell one way of
+    /// writing it from another: the bracket and what follows the time.
+    private static let header = try! NSRegularExpression(
+        pattern: #"^[\u200E\u200F]*(\[?)\d{1,4}[-/.]\s?\d{1,4}[-/.]\s?\d{1,4}[,.]?\s\D*?\d{1,2}[.:]\d{1,2}(?:[.:]\d{1,2})?(?:\s[ap]\.?\s?m\.?)?\]?(\s-|:)?\s[\s\S]+"#,
+        options: [.caseInsensitive])
+    /// Marks a pasted line for the second parse: a Unicode noncharacter.
+    private static let pastedMark = String(Unicode.Scalar(UInt32(0xFDD0))!)
+    /// The longest message WhatsApp sends. Anything longer is no single message.
+    private static let maxMessageLength = 65536
+    private static let day: TimeInterval = 24 * 60 * 60
+
+    /// "[" (iPhone, copied messages), "-" (Android), ":", "" (just a date in a text), or nil.
+    private static func headerStyle(_ line: String) -> String? {
+        guard let match = groups(header, line, count: 2) else { return nil }
+        if let bracket = match[0], !bracket.isEmpty { return bracket }
+        return (match[1] ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The authors with at least one message that isn't a day or more out of order.
+    private static func authorsInOrder(_ messages: [ChatMessage]) -> Set<String> {
+        var authors = Set<String>()
+        var latest = Date.distantPast
+        for message in messages {
+            if let author = message.author, message.date > latest.addingTimeInterval(-day) { authors.insert(author) }
+            latest = max(latest, message.date)
+        }
+        return authors
+    }
+
+    /// The messages that were pasted into the one before them: a run of lines
+    /// that steps back in time and is written unlike the export's own, or
+    /// follows a message that itself starts with a copied one, or steps back a
+    /// day or more and names someone who never writes otherwise.
+    private static func findPasted(_ messages: [ChatMessage], styles: [String]) -> [Int] {
+        var pasted: [Int] = []
+        var known: Set<String>?
+        func minute(_ date: Date) -> Double { (date.timeIntervalSince1970 / 60).rounded(.down) }
+
+        var host = 0
+        while host < messages.count - 1 {
+            defer { host += 1 }
+            let into = messages[host]
+            let style = styles[host + 1]
+            let foreign = style != styles[0]
+            // Only a line written unlike the others, or older, can be a paste.
+            guard foreign || messages[host + 1].date < into.date else { continue }
+            let quoted = into.author == nil ? nil : headerStyle(into.message)
+
+            func belongs(_ index: Int) -> Bool {
+                guard styles[index] == style else { return false }
+                // No app writes a message like this: a date someone typed.
+                if foreign, style.isEmpty { return true }
+                if !foreign { return messages[index].date < into.date }
+                // Android's times have no seconds, a copied message's may.
+                let minutes = minute(into.date) - minute(messages[index].date)
+                return quoted == style ? minutes >= 0 : minutes > 0
+            }
+
+            var end = host + 1
+            var length = into.message.utf16.count
+            while end < messages.count, belongs(end) {
+                length += messages[end].message.utf16.count
+                // Two exports joined into one file, the older one last.
+                if length > maxMessageLength { break }
+                end += 1
+            }
+            if end == host + 1 || length > maxMessageLength { continue }
+
+            var isPaste = foreign || quoted == style
+            if !isPaste, messages[host + 1].date <= into.date.addingTimeInterval(-day) {
+                let regulars = known ?? authorsInOrder(messages)
+                known = regulars
+                isPaste = messages[(host + 1)..<end].contains { $0.author.map { !regulars.contains($0) } ?? false }
+            }
+            guard isPaste else { continue }
+            pasted.append(contentsOf: (host + 1)..<end)
+            host = end - 1
+        }
+        return pasted
     }
 
     // MARK: Regex helpers

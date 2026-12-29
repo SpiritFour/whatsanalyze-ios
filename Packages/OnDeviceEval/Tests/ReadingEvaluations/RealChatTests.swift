@@ -1,6 +1,7 @@
 import ChatKit
 import Foundation
 import OnDeviceReading
+import OnDeviceRuntime
 import Testing
 
 /// The whole reading on real exports, when READING_EVAL_CHATS names a
@@ -60,7 +61,7 @@ struct RealChatTests {
                 }
             } catch {
                 // The pipeline itself threw (see the known issue in
-                // OnDeviceReadingTests): the reader would get no reading.
+                // OnDeviceRuntimeTests): the reader would get no reading.
                 failedChats += 1
             }
         }

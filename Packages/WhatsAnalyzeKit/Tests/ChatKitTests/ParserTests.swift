@@ -12,6 +12,61 @@ private func components(_ date: Date) -> DateComponents {
 }
 
 @Suite struct ParserTests {
+    /// As the web's utils/messengers/whatsapp.spec.js.
+    @Test func pastedMessagesAreNoMembers() {
+        let sameMinute = WhatsAppParser.parse([
+            "14/03/2026 09:10 - Ana: [14/03/2026, 09:09:10] Bruno: a",
+            "[14/03/2026, 09:10:05] Carla: b",
+            "14/03/2026 09:10 - Rui: c",
+        ].joined(separator: "\n"))
+        #expect(sameMinute.map(\.author) == ["Ana", "Rui"])
+
+        let monthFirst = WhatsAppParser.parse([
+            "3/9/26, 8:15 AM - Ana: hi",
+            "3/10/26, 8:15 AM - Ana: look",
+            "[3/1/26, 8:15:00 AM] Bruno: pasted",
+            "3/11/26, 8:16 AM - Rui: ok",
+        ].joined(separator: "\r\n"))
+        #expect(monthFirst.map(\.author) == ["Ana", "Ana", "Rui"])
+        #expect(components(monthFirst[2].date).month == 3)
+        #expect(monthFirst[1].message == "look\n[3/1/26, 8:15:00 AM] Bruno: pasted")
+
+        // An iPhone export: written alike, but a year old and by strangers.
+        let iPhone = WhatsAppParser.parse([
+            "[14/03/2026, 09:10:00] Ana: look at this",
+            "[24/12/2025, 17:06:12] Bruno: oi",
+            "[24/12/2025, 17:07:40] Carla: oi!",
+            "[14/03/2026, 09:11:00] Rui: ok",
+        ].joined(separator: "\n"))
+        #expect(iPhone.map(\.author) == ["Ana", "Rui"])
+    }
+
+    @Test func lateMessagesAndJoinedExportsStayMessages() {
+        let late = WhatsAppParser.parse([
+            "[14/03/2026, 09:10:00] Ana: one",
+            "[14/03/2026, 09:08:00] Rui: sent while offline",
+            "[14/03/2026, 09:11:00] Ana: two",
+            "[12/03/2026, 09:11:00] Rui: two days late",
+            "[14/03/2026, 09:12:00] Rui: three",
+        ].joined(separator: "\n"))
+        #expect(late.count == 5)
+
+        let joined = WhatsAppParser.parse([
+            "13/03/2026 09:10 - Ana: old phone",
+            "13/03/2026 09:11 - Rui: ok",
+            "[14/03/2026, 09:08:00] Ana: new phone",
+            "[14/03/2026, 09:08:30] Rui: nice",
+            "[14/03/2026, 09:09:00] Ana: yes",
+        ].joined(separator: "\n"))
+        #expect(joined.count == 5)
+
+        let old = (0..<900).map { index in
+            "[01/02/2026, \(String(format: "%02d:%02d", 8 + index / 60, index % 60)):00] Zoe: \(String(repeating: "x", count: 100))"
+        }
+        let olderLast = WhatsAppParser.parse((["[14/03/2026, 09:08:00] Ana: hi"] + old).joined(separator: "\n"))
+        #expect(olderLast.filter { $0.author == "Zoe" }.count == 900)
+    }
+
     @Test func androidExportWithMultilineMessages() throws {
         let messages = WhatsAppParser.parse(try fixture("chat_example"))
         #expect(messages.count > 10)

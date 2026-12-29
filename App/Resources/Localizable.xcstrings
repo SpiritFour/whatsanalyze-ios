@@ -1200,6 +1200,40 @@
         }
       }
     },
+    "A shared chat couldn't be saved. Check that this iPhone has room left; the chat is added the next time you open the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein geteilter Chat konnte nicht gespeichert werden. Prüfe, ob auf diesem iPhone noch Platz ist; der Chat wird beim nächsten Öffnen der App hinzugefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar un chat compartido. Comprueba que quede espacio en este iPhone; el chat se añadirá la próxima vez que abras la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une discussion partagée n’a pas pu être enregistrée. Vérifie qu’il reste de la place sur cet iPhone ; elle sera ajoutée à la prochaine ouverture de l’app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile salvare una chat condivisa. Controlla che ci sia spazio su questo iPhone; la chat verrà aggiunta alla prossima apertura dell’app."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar uma conversa compartilhada. Verifique se há espaço neste iPhone; a conversa será adicionada na próxima vez que você abrir o app."
+          }
+        }
+      }
+    },
     "A verbatim transcript for a court or a lawyer" : {
       "localizations" : {
         "de" : {

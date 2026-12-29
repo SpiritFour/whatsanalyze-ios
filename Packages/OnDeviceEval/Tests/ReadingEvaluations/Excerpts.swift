@@ -1,5 +1,6 @@
 import Foundation
 import OnDeviceReading
+import OnDeviceRuntime
 
 /// One made-up excerpt (Fixtures/excerpts-*.json): the kind of slice the
 /// pipeline would pick, the tone a person would give it, and for some a

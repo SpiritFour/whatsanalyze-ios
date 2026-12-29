@@ -150,6 +150,52 @@ final class Counter: @unchecked Sendable {
         #expect(chats.count == 1 && chats[0].openedAt == nil)
     }
 
+    @Test func anUnreadableIndexIsNeverOverwritten() throws {
+        let directory = try tempDirectory()
+        let store = ChatLibraryStore(directory: directory)
+        try store.add(text: text, title: "Mia")
+        let index = directory.appendingPathComponent("index.json")
+        // One record short of a field: the whole list doesn't decode.
+        let broken = Data(#"[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","title":"Old"}]"#.utf8)
+        try broken.write(to: index)
+        #expect(store.list().isEmpty)
+        #expect(throws: (any Error).self) {
+            try store.add(text: "[03/01/2026, 14:00:00] Ann: hi\n[03/01/2026, 14:01:00] Ben: yo", title: "Ann")
+        }
+        #expect(throws: (any Error).self) { try store.delete(UUID()) }
+        #expect(try Data(contentsOf: index) == broken)
+    }
+
+    @Test func anExportThatCouldNotBeSavedStaysInTheInbox() async throws {
+        let root = try tempDirectory()
+        let inbox = ChatInbox(directory: root.appendingPathComponent("Inbox"))
+        let export = root.appendingPathComponent("WhatsApp Chat - Mia.txt")
+        try Data(text.utf8).write(to: export)
+        try inbox.deposit(fileAt: export)
+
+        // A file where the library's folder should be: nothing can be written.
+        let library = root.appendingPathComponent("Library")
+        try Data().write(to: library)
+        let store = ChatLibraryStore(directory: library)
+        #expect(await store.importInbox(inbox).isEmpty)
+        #expect(inbox.pending().count == 1)
+
+        try FileManager.default.removeItem(at: library)
+        #expect(await store.importInbox(inbox).map(\.title) == ["Mia"])
+        #expect(inbox.pending().isEmpty)
+    }
+
+    @Test func aFileThatIsNoChatLeavesTheInbox() async throws {
+        let root = try tempDirectory()
+        let inbox = ChatInbox(directory: root.appendingPathComponent("Inbox"))
+        let item = inbox.directory.appendingPathComponent("one", isDirectory: true)
+        try FileManager.default.createDirectory(at: item, withIntermediateDirectories: true)
+        try Data("just some notes".utf8).write(to: item.appendingPathComponent("notes.txt"))
+        let store = ChatLibraryStore(directory: root.appendingPathComponent("Library"))
+        #expect(await store.importInbox(inbox).isEmpty)
+        #expect(inbox.pending().isEmpty)
+    }
+
     /// An iOS export with a photo, a voice message, a video and a sticker.
     private func exportWithMedia(in root: URL) throws -> URL {
         let chat = "[03/01/2026, 14:00:00] Mia: \u{200E}<attached: 00000001-PHOTO-2026-01-03.jpg>\n[03/01/2026, 14:01:00] Jonas: \u{200E}<attached: 00000002-AUDIO-2026-01-03.opus>\n[03/01/2026, 14:02:00] Mia: \u{200E}<attached: 00000003-VIDEO-2026-01-03.mp4>\n[03/01/2026, 14:03:00] Jonas: ok"

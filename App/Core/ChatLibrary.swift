@@ -179,6 +179,9 @@ final class ChatLibrary {
         let added = await Task.detached(priority: .userInitiated) {
             await store.importInbox(inbox, previewer: MediaPreviews(), progress: progress)
         }.value
+        if !inbox.pending().isEmpty {
+            importError = String(localized: "A shared chat couldn't be saved. Check that this iPhone has room left; the chat is added the next time you open the app.")
+        }
         guard !added.isEmpty else { return }
         self.added(added, source: "share_extension")
         if added.count == 1 { open(added[0].id) }
