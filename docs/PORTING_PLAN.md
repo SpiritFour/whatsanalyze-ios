@@ -94,8 +94,7 @@ show is decided by the web code (`designForAccess`), as on the website.
 1. **Large chats:** measure 100k+ message exports in all web views.
 2. **On a real iPhone:** speech recognition, Apple's on-device model, a
    purchase and a cloud reading with it: the simulator has none of them.
-3. **Release:** the App Store Connect checklist in the README ("Before the
-   first App Store release").
+3. **Release:** the checklist in [appstore/](../appstore/README.md).
 4. **From the website, not in the app yet:** the summary picture of the
    statistics, the hub's "Everything so far", backups, the Ultra plan, and
    Japanese, Korean, Chinese, Hindi and Hebrew.

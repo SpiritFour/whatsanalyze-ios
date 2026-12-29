@@ -75,18 +75,9 @@ and then only `CloudFunctions.call` changes.
 
 ## App Store privacy label
 
-It said "Data Not Collected". With the cloud AI and the unlock, declare
-(none used for tracking, none for advertising):
-
-| Data type | Why | Linked to the user? |
-| --- | --- | --- |
-| User Content → Other User Content (anonymized chat excerpts, questions, coach messages) | App Functionality: sent to write the reading. Not stored by us, but the AI provider may keep API data for abuse monitoring for a limited time, which Apple counts as collected. | No |
-| Contact Info → Email Address | App Functionality: the unlock's code is mailed to it. The mail queue keeps the address. | Yes (it finds the website subscription) |
-| Purchases → Purchase History | App Functionality: the App Store transaction is checked on our server; the daily allowance is counted per original transaction id. | No |
-
-The IP address is only used, hashed with the day, to rate-limit free
-previews and the unlock. Apple doesn't ask about that. The analytics in
-whatsanalyze-ios#3 add their own rows.
+[appstore/app-privacy.md](../appstore/app-privacy.md). The IP address is only
+used, hashed with the day, to rate-limit free previews and the unlock. Apple
+doesn't ask about that.
 
 ## Testing against the Firebase emulator
 
