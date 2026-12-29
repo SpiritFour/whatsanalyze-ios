@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import OnDeviceReading
 
 /// The web's on-device reading (`utils/ai/onDevice/`, Resources/onDevice.js)
 /// in a JavaScriptCore context of its own: no web view, so it runs in tests,

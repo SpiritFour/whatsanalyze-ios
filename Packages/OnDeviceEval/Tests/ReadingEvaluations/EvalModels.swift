@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import OnDeviceReading
+import OnDeviceRuntime
 import ReadingMLX
 
 /// The three models the reading can use, by the id the suite is run with:

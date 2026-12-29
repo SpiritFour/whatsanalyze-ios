@@ -60,7 +60,9 @@ Packages/OnDeviceReading/js/bundle.sh
   `response_format` schema (the pipeline's tasks, once WebEmbed is synced to
   #568) is answered with `ReadingModel` and the `@Generable` slots.
 - `ReadingRuntime` runs the same pipeline natively, for the evaluations now
-  and for a background reading later.
+  and for a background reading later. It is a library of its own
+  (`OnDeviceRuntime`, with `Resources/onDevice.js`), so the app doesn't carry
+  the script before it uses it.
 
 ## Tests
 

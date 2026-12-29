@@ -391,6 +391,32 @@ const parts = {
         process.exitCode = 1;
       }
       if (process.env.SHOTS) await view.screenshot({ path: join(outDir, "smoke-ai-cloud.png"), fullPage: true });
+
+      // Names written without spaces around them, or with a prefix or a particle
+      // on them, are replaced too; and someone quoted in a pasted message is no
+      // member of the chat.
+      for (const [people, message, names] of [
+        [["佐藤 美咲", "田中 健太"], "美咲さんと健太の返信", /美咲|健太/],
+        [["李美麗", "林家豪"], "家豪每次都遲到，美麗說的", /家豪|美麗/],
+        [["김지민", "박서준"], "서준이 때문에 늦었어 지민아", /서준|지민/],
+        [["נועה כהן", "יונתן לוי"], "תגידי ליונתן שנועה מחכה", /יונתן|נועה/],
+      ]) {
+        const chat = [
+          `[13/09/2025, 10:00:00] ${people[0]}: ${message}`,
+          `[13/09/2025, 10:01:00] ${people[1]}: look`,
+          "[01/02/2024, 08:00:00] Bruno Lima: pasted",
+          `[13/09/2025, 10:02:00] ${people[0]}: ok`,
+        ].join("\n");
+        await view.goto(`http://127.0.0.1:${port}/ai.html`);
+        await view.waitForFunction(() => window.WhatsAnalyzeAI);
+        await view.evaluate((r) => window.WhatsAnalyzeAI.show(r), { text: chat, locale: "en", pro: false, onDevice: "notEligible" });
+        await view.click("#ai-cloud .mode-card__btn");
+        await view.waitForFunction(() => window.saved, null, { timeout: 30_000 });
+        const digest = await view.evaluate(() => window.sent.find((r) => r.name === "analyzeChatAi").data.digest);
+        const leak = names.test(JSON.stringify(digest));
+        console.log(`ai cloud, ${people[0]}: ${digest.participants.length} people${leak ? ", REAL NAMES SENT" : ""}`);
+        if (leak || digest.participants.length !== 2) process.exitCode = 1;
+      }
       await view.close();
     }
   },

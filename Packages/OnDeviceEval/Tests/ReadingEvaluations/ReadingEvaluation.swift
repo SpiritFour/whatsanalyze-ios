@@ -2,6 +2,7 @@ import Evaluations
 import Foundation
 import FoundationModels
 import OnDeviceReading
+import OnDeviceRuntime
 
 /// The suite as an Xcode Evaluation: each sample is one model call of the
 /// web's pipeline (the prompt `tasks.js` writes for that excerpt), scored on

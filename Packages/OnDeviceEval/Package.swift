@@ -39,6 +39,7 @@ let package = Package(
             dependencies: [
                 "ReadingMLX",
                 .product(name: "OnDeviceReading", package: "OnDeviceReading"),
+                .product(name: "OnDeviceRuntime", package: "OnDeviceReading"),
                 .product(name: "ChatKit", package: "WhatsAnalyzeKit"),
             ],
             resources: [.copy("Fixtures")]

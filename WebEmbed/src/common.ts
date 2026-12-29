@@ -1,10 +1,10 @@
 /**
  * What every entry page does the same way the site does: the site's messages
  * merged as i18n/i18n.config.js merges them, and the export parsed as
- * composables/useChatTool.ts parseChatText parses it.
+ * utils/messengers does.
  */
 import { createI18n } from "vue-i18n";
-import { parseString } from "whatsapp-chat-parser";
+import { parseWhatsAppExport } from "~/utils/messengers/whatsapp";
 import { markSystemMessages } from "~/utils/systemMessages";
 import { messages } from "~/utils/translations.js";
 import { wrappedMessages } from "~/utils/wrapped/translations.js";
@@ -35,7 +35,7 @@ export function useLocale(i18n: ReturnType<typeof createWebI18n>, requested: str
 }
 
 export async function parseChatText(text: string) {
-  const parsed = (await parseString(text, { parseAttachments: true })) as any[];
+  const parsed = (await parseWhatsAppExport(text)) as any[];
   markSystemMessages(parsed);
   return parsed.map((message, index) => ({
     ...message,

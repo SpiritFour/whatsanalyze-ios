@@ -1,7 +1,8 @@
 import Foundation
 import FoundationModels
 import Testing
-@testable import OnDeviceReading
+import OnDeviceReading
+@testable import OnDeviceRuntime
 
 /// A made-up chat of two over a few weeks: plans, a laugh, a goodnight,
 /// `rounds` times over (each round three weeks later).

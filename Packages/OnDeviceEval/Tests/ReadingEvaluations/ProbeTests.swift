@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import OnDeviceReading
+import OnDeviceRuntime
 import ReadingMLX
 import Testing
 

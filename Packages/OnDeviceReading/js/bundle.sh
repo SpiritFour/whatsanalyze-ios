@@ -1,7 +1,7 @@
 #!/bin/sh
 # Bundles the web's on-device reading (utils/ai/onDevice/, plain JS with no
 # imports from outside its folder) and entry.js into one script that
-# JavaScriptCore runs: Sources/OnDeviceReading/Resources/onDevice.js.
+# JavaScriptCore runs: Sources/OnDeviceRuntime/Resources/onDevice.js.
 #
 #   js/bundle.sh [path/to/utils/ai/onDevice]
 #
@@ -13,7 +13,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 SRC=$(cd "${1:-$REPO/WebEmbed/web/utils/ai/onDevice}" && pwd)
-OUT="$HERE/../Sources/OnDeviceReading/Resources/onDevice.js"
+OUT="$HERE/../Sources/OnDeviceRuntime/Resources/onDevice.js"
 ESBUILD=${ESBUILD:-$REPO/WebEmbed/node_modules/.bin/esbuild}
 
 for f in pipeline.js tasks.js validate.js slices.js facts.js compose.js templates.js language.js names.js; do
@@ -39,5 +39,5 @@ esac
 # esbuild names each file by its path from here; keep only the web's own.
 sed -i '' -E 's#^(  // ).*/(utils/ai/onDevice/)#\1\2#; s#^(  // ).*/(js/entry\.js)#\1\2#' "$OUT"
 
-echo "$SOURCE" > "$HERE/../Sources/OnDeviceReading/Resources/ONDEVICE_VERSION"
+echo "$SOURCE" > "$HERE/../Sources/OnDeviceRuntime/Resources/ONDEVICE_VERSION"
 echo "wrote $OUT from $SOURCE"
